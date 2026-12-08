@@ -1,16 +1,876 @@
-<!doctype html>
-<html lang="<!-- figma:lang -->">
-  <head>
-    <!-- figma:head-start -->
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title><!-- figma:title --></title>
-    <!-- figma:head-end -->
-  </head>
-  <body>
-    <!-- figma:body-start -->
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-    <!-- figma:body-end -->
-  </body>
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cronoplano — Seu Portal de Organização Empresarial</title>
+  <meta name="description" content="Cronoplano — Seu portal de organização empresarial. Gestão de cronograma diário, mensal, tarefas planejadas, hora operacional e equipe.">
+  <meta property="og:title" content="Cronoplano — Seu Portal de Organização Empresarial">
+  <meta property="og:description" content="Cronoplano — Seu portal de organização empresarial. Gestão de cronograma diário, mensal, tarefas planejadas, hora operacional e equipe.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%231D4ED8'/%3E%3Cstop offset='50%25' stop-color='%230284C7'/%3E%3Cstop offset='100%25' stop-color='%2310B881'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230B192C'/%3E%3Cpath d='M46.5 20.5A18.5 18.5 0 1 0 46.5 43.5' fill='none' stroke='url(%23g)' stroke-width='7.5' stroke-linecap='round'/%3E%3Cpath d='M25.5 25.5L32 32L41 26' fill='none' stroke='%23FBFAFC' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='32' r='2.3' fill='%23FBFAFC'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- SVG GRADIENT DEFINITIONS (SHARED BY LOGO INSTANCES) -->
+<svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+  <defs>
+    <linearGradient id="cronoGrad" x1="12%" y1="10%" x2="88%" y2="90%">
+      <stop offset="0%" stop-color="#1E3A8A"/>
+      <stop offset="52%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#10B881"/>
+    </linearGradient>
+    <linearGradient id="cronoGradBright" x1="10%" y1="10%" x2="90%" y2="90%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#10B881"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<!-- LOGIN SCREEN (PDF PAGE 1: ASYMMETRIC DIAGONAL SPLIT) -->
+<div class="login-screen" id="loginScreen" hidden>
+  <div class="login-split-left">
+    <div class="login-inner">
+      <div class="login-brand-hero">
+        <div class="login-logo-row">
+          <svg class="crono-symbol login-symbol" viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M49.34 18.45 A 22 22 0 1 0 49.34 45.55" fill="none" stroke="url(#cronoGrad)" stroke-width="9" stroke-linecap="round"/>
+            <line x1="32" y1="17" x2="32" y2="20.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.7"/>
+            <line x1="17" y1="32" x2="20.5" y2="32" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.7"/>
+            <line x1="32" y1="43.5" x2="32" y2="47" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.7"/>
+            <path d="M24.8 25.2 L32 32.2 L42.5 25" fill="none" stroke="url(#cronoGrad)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="32" cy="32.2" r="2.6" fill="currentColor"/>
+          </svg>
+          <div>
+            <h1 class="brand-wordmark">CRONOPLANO</h1>
+            <p class="brand-tagline">SEU PORTAL DE ORGANIZAÇÃO EMPRESARIAL</p>
+          </div>
+        </div>
+        <p class="login-step-subtitle" id="loginSubtitle">Acesse com seu nome e sobrenome</p>
+      </div>
+
+      <form id="loginForm" class="login-form-body" autocomplete="off">
+        <div id="loginStepName">
+          <label class="field login-field">
+            <span>LOGIN</span>
+            <input type="text" id="loginName" placeholder="Digite seu nome e sobrenome" autocomplete="off" autofocus required>
+          </label>
+          <div class="login-error" id="loginError" hidden></div>
+          <button type="submit" class="btn primary login-btn">Continuar</button>
+          <div class="login-hint">Use <b>exatamente</b> o nome e sobrenome cadastrados.</div>
+        </div>
+
+        <div id="loginStepPwd" hidden>
+          <div class="login-user-badge">
+            <div class="avatar" id="loginPwdAvatar">?</div>
+            <div class="info">
+              <div class="nm" id="loginPwdName">—</div>
+              <div class="rl" id="loginPwdRole">—</div>
+            </div>
+          </div>
+          <label class="field login-field">
+            <span>SENHA</span>
+            <input type="password" id="loginPwd" placeholder="••••••••" autocomplete="off">
+          </label>
+          <div class="login-error" id="loginError2" hidden></div>
+          <button type="submit" class="btn primary login-btn">Entrar</button>
+          <div class="login-step-links">
+            <button type="button" class="login-link-btn forgot" id="loginForgot">Esqueci minha senha</button>
+            <button type="button" class="login-link-btn" id="loginBack2">← Trocar usuário</button>
+          </div>
+        </div>
+
+        <div id="loginStepSetup" hidden>
+          <div class="login-user-badge">
+            <div class="avatar" id="loginSetupAvatar">?</div>
+            <div class="info">
+              <div class="nm" id="loginSetupName">—</div>
+              <div class="rl" id="loginSetupRole">—</div>
+            </div>
+          </div>
+          <div class="login-setup-note">
+            <b>Primeiro acesso:</b> defina uma senha para proteger seu perfil.
+          </div>
+          <label class="field login-field">
+            <span>NOVA SENHA</span>
+            <input type="password" id="loginPwdNew" placeholder="Mínimo 4 caracteres" autocomplete="new-password">
+          </label>
+          <label class="field login-field">
+            <span>CONFIRME A SENHA</span>
+            <input type="password" id="loginPwdNew2" placeholder="Repita a senha" autocomplete="new-password">
+          </label>
+          <div class="login-error" id="loginError3" hidden></div>
+          <button type="submit" class="btn primary login-btn">Definir senha e entrar</button>
+          <button type="button" class="login-link-btn" id="loginBack3">← Voltar</button>
+        </div>
+      </form>
+
+      <div class="login-meta-footer">
+        <span id="loginUserCount">0 colaboradores</span>
+        <span class="meta-sep">•</span>
+        <span>Acesso interno</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="login-split-right" aria-hidden="true">
+    <button type="button" class="login-theme-toggle" id="loginThemeBtn" title="Alternar tema claro/escuro" aria-label="Alternar tema">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="4"/>
+        <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+      </svg>
+    </button>
+    <div class="login-diagonal-panel">
+      <svg class="login-watermark" viewBox="0 0 64 64">
+        <path d="M49.34 18.45 A 22 22 0 1 0 49.34 45.55" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>
+        <path d="M24.8 25.2 L32 32.2 L42.5 25" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="32" cy="32.2" r="2.2" fill="currentColor"/>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<!-- AUTHENTICATED APP SHELL (PDF PAGES 2–6) -->
+<div class="app-shell" id="appShell" hidden>
+  <!-- Ambient backdrop layers for authentic glassmorphism sidebar texture -->
+  <div class="ambient-canvas" aria-hidden="true">
+    <span class="ambient-orb orb-1"></span>
+    <span class="ambient-orb orb-2"></span>
+    <span class="ambient-orb orb-3"></span>
+  </div>
+
+  <!-- GLASSMORPHISM COLLAPSIBLE SIDEBAR -->
+  <aside class="sidebar" id="appSidebar" aria-label="Navegação principal">
+    <div class="sidebar-head">
+      <div class="sidebar-brand" title="Cronoplano">
+        <svg class="crono-symbol sidebar-symbol" viewBox="0 0 64 64" aria-hidden="true">
+          <path d="M49.34 18.45 A 22 22 0 1 0 49.34 45.55" fill="none" stroke="url(#cronoGrad)" stroke-width="9.5" stroke-linecap="round"/>
+          <line x1="32" y1="17" x2="32" y2="20.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.65"/>
+          <line x1="17" y1="32" x2="20.5" y2="32" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.65"/>
+          <line x1="32" y1="43.5" x2="32" y2="47" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity="0.65"/>
+          <path d="M24.8 25.2 L32 32.2 L42.5 25" fill="none" stroke="url(#cronoGrad)" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="32" cy="32.2" r="2.6" fill="currentColor"/>
+        </svg>
+        <div class="sidebar-brand-text">
+          <span class="sidebar-wordmark">CRONOPLANO</span>
+          <span class="sidebar-tagline">ORGANIZAÇÃO EMPRESARIAL</span>
+        </div>
+      </div>
+      <button type="button" class="sidebar-toggle" id="sidebarToggle" title="Recolher menu lateral" aria-label="Recolher ou expandir menu lateral">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+      </button>
+    </div>
+
+    <nav class="sidebar-nav" id="tabsNav">
+      <button type="button" class="tab nav-item active" data-tab="daily" title="Visão Geral">
+        <span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+        </span>
+        <span class="nav-label">Visão Geral</span>
+      </button>
+
+      <button type="button" class="tab nav-item" data-tab="month" title="Visão Mensal">
+        <span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="18" rx="2.5"/>
+            <line x1="16" y1="2" x2="16" y2="6"/>
+            <line x1="8" y1="2" x2="8" y2="6"/>
+            <line x1="3" y1="10" x2="21" y2="10"/>
+          </svg>
+        </span>
+        <span class="nav-label">Visão Mensal</span>
+      </button>
+
+      <button type="button" class="tab nav-item" data-tab="planned" title="Tarefas Planejadas">
+        <span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 11l3 3L22 4"/>
+            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>
+          </svg>
+        </span>
+        <span class="nav-label">Tarefas Planejadas</span>
+      </button>
+
+      <button type="button" class="tab nav-item" data-tab="dashboard" title="Painel">
+        <span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"/>
+            <line x1="12" y1="20" x2="12" y2="4"/>
+            <line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+        </span>
+        <span class="nav-label">Painel</span>
+      </button>
+
+      <button type="button" class="tab nav-item" data-tab="team" data-leader-only hidden title="Equipe">
+        <span class="nav-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+            <circle cx="9" cy="7" r="4"/>
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+          </svg>
+        </span>
+        <span class="nav-label">Equipe</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="settings-wrap sidebar-settings-wrap">
+        <button type="button" class="sidebar-config-btn" id="settingsBtn" title="Configuração" aria-haspopup="true" aria-expanded="false">
+          <span class="nav-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </span>
+          <span class="nav-label">Configuração</span>
+        </button>
+
+        <div class="settings-menu" id="settingsMenu" hidden>
+          <div class="settings-title">Configuração</div>
+          <button type="button" class="settings-item" id="setImport">
+            <span class="settings-ico">📥</span><span class="lbl">Importar cronograma</span>
+          </button>
+          <button type="button" class="settings-item" id="setExport" data-leader-only hidden>
+            <span class="settings-ico">📊</span><span class="lbl">Exportar cronogramas</span>
+          </button>
+          <button type="button" class="settings-item" id="setAddMember" data-leader-only hidden>
+            <span class="settings-ico">＋</span><span class="lbl">Adicionar membro</span>
+          </button>
+          <button type="button" class="settings-item" id="setManageCarteiras" data-leader-only hidden>
+            <span class="settings-ico">🏷️</span><span class="lbl">Gerenciar carteiras</span>
+          </button>
+          <div class="settings-divider"></div>
+          <button type="button" class="settings-item" id="setChangePwd">
+            <span class="settings-ico">🔑</span><span class="lbl">Alterar senha</span>
+          </button>
+          <button type="button" class="settings-item" id="setTheme">
+            <span class="settings-ico" id="setThemeIcon">🌙</span>
+            <span class="lbl" id="setThemeLabel">Modo escuro</span>
+          </button>
+          <div class="settings-divider"></div>
+          <button type="button" class="settings-item danger" id="setLogout">
+            <span class="settings-ico">🚪</span><span class="lbl">Sair</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT CONTENT AREA (TOP HEADER + MAIN VIEWS) -->
+  <div class="app-content">
+    <header class="topbar" id="appTopbar" hidden>
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Abrir menu">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"/>
+              <line x1="3" y1="12" x2="21" y2="12"/>
+              <line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <div class="topbar-carteiras" id="topbarCarteiras"></div>
+        </div>
+
+        <div class="topbar-right">
+          <span class="sync-indicator offline" id="syncIndicator" title="Sincronização"></span>
+
+          <button type="button" class="topbar-save-btn" id="saveBtn" title="Salvar cronograma no servidor">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
+              <polyline points="17 21 17 13 7 13 7 21"/>
+              <polyline points="7 3 7 8 15 8"/>
+            </svg>
+            <span id="saveBtnLabel">Salvo</span>
+          </button>
+
+          <!-- Alert / Notifications Button (PDF Top Bar: Icone alerta) -->
+          <div class="alert-wrap">
+            <button type="button" class="topbar-alert-btn" id="alertBtn" title="Alertas e notificações" aria-label="Alertas">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+              <span class="alert-badge" id="alertBadge" hidden>0</span>
+            </button>
+            <div class="alert-menu" id="alertMenu" hidden>
+              <div class="alert-menu-head">
+                <span>Alertas e Atividades</span>
+                <button type="button" class="alert-clear-btn" id="alertMarkReadBtn">Marcar lidos</button>
+              </div>
+              <div class="alert-list" id="alertList"></div>
+            </div>
+          </div>
+
+          <!-- Collaborator Name + Circular Avatar (PDF Top Bar: Nome do colaborador + foto) -->
+          <button type="button" class="user-chip" id="userChip" title="Editar meu perfil">
+            <span class="user-chip-info">
+              <span class="user-chip-name" id="userChipName">—</span>
+              <span class="role-badge member" id="userChipRole">membro</span>
+            </span>
+            <span class="avatar user-chip-avatar" id="userChipAvatar">?</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="appMain" hidden>
+
+      <!-- VIEW 1: VISÃO GERAL (PDF PAGE 2 — MESMAS TAREFAS DO DIÁRIO ANTIGO) -->
+      <section class="view active" id="view-daily">
+        <div class="view-top-row">
+          <div class="view-heading-wrap">
+            <h2 class="month-hero-title" id="dailyMonthTitle">DEZEMBRO</h2>
+            <p class="view-sub-note" id="dailySubtitle">Suas atividades do dia</p>
+          </div>
+          <div class="view-filters-bar">
+            <div class="filter-wrap" title="Ver agenda de" data-leader-only hidden>
+              <select class="filter-select" id="viewUserSelectDaily"></select>
+            </div>
+            <div class="filter-wrap" title="Filtrar por carteira">
+              <select class="filter-select" id="carteiraFilterDaily"></select>
+            </div>
+            <div class="filter-wrap" title="Filtrar por categoria" data-leader-only hidden>
+              <select class="filter-select" id="categoriaFilterDaily"></select>
+            </div>
+          </div>
+        </div>
+
+        <!-- On-screen 7-day horizontal date strip (replaces old dropdown date picker) -->
+        <div class="week-strip-wrap">
+          <button type="button" class="strip-arrow" id="weekStripPrev" title="Semana anterior" aria-label="Semana anterior">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <div class="week-strip-days" id="weekStripDays"></div>
+          <button type="button" class="strip-arrow" id="weekStripNext" title="Próxima semana" aria-label="Próxima semana">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+
+        <div class="readonly-banner" id="dailyReadonly" hidden>
+          <span id="dailyReadonlyText">—</span>
+          <span class="hint" id="dailyReadonlyHint"></span>
+        </div>
+
+        <!-- Action + Meta de Horas Operacionais Row (PDF Page 2) -->
+        <div class="daily-action-meta-row">
+          <button type="button" class="btn-add-task" id="btnAddDailyTask">
+            <span class="plus-glyph" aria-hidden="true">+</span>
+            <span>Tarefa</span>
+          </button>
+          <div class="meta-ho-bar" id="dailyHoraOpBar"></div>
+        </div>
+
+        <div class="daily-holiday-slot" id="dailyHolidayBanner"></div>
+
+        <!-- 2-Column Content: Left = Daily Tasks, Right = Month Calendar -->
+        <div class="daily-layout">
+          <div class="daily-main">
+            <ul class="task-list" id="dailyList"></ul>
+          </div>
+          <aside class="daily-side">
+            <div class="panel cal-panel">
+              <div class="cal-head">
+                <div class="cal-title" id="calTitle">—</div>
+                <div class="cal-nav">
+                  <button type="button" class="nav-btn" id="calPrev" aria-label="Mês anterior">‹</button>
+                  <button type="button" class="nav-btn" id="calNext" aria-label="Próximo mês">›</button>
+                </div>
+              </div>
+              <div class="cal-weekdays">
+                <span>Seg</span><span>Ter</span><span>Qua</span>
+                <span>Qui</span><span>Sex</span><span>Sáb</span>
+              </div>
+              <div class="cal-grid" id="calGrid"></div>
+              <div class="cal-hint">
+                <button class="cal-today-btn" id="calToday" type="button">Hoje</button>
+                <span class="cal-total-lbl" id="calMonthTotal">0 no mês</span>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- VIEW 2: VISÃO MENSAL (PDF PAGE 3) -->
+      <section class="view" id="view-month">
+        <div class="view-top-row">
+          <div class="month-nav-heading">
+            <h2 class="month-hero-title" id="moLabel">DEZEMBRO</h2>
+            <div class="month-nav-btns">
+              <button type="button" class="nav-btn" id="moPrev" aria-label="Mês anterior">‹</button>
+              <button type="button" class="btn ghost small" id="moToday">Hoje</button>
+              <button type="button" class="nav-btn" id="moNext" aria-label="Próximo mês">›</button>
+            </div>
+          </div>
+          <div class="view-filters-bar">
+            <div class="filter-wrap" data-leader-only hidden>
+              <select class="filter-select" id="viewUserSelectMonth"></select>
+            </div>
+            <div class="filter-wrap">
+              <select class="filter-select" id="carteiraFilterMonth"></select>
+            </div>
+            <div class="filter-wrap" data-leader-only hidden>
+              <select class="filter-select" id="categoriaFilterMonth"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="readonly-banner" id="monthReadonly" hidden>
+          <span id="monthReadonlyText">—</span>
+          <span class="hint" id="monthReadonlyHint"></span>
+        </div>
+
+        <div class="month-panel-clean">
+          <div class="month-grid" id="monthGrid"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: TAREFAS PLANEJADAS (PDF PAGE 4) -->
+      <section class="view" id="view-planned">
+        <div class="planned-top-row">
+          <button type="button" class="btn-add-task" id="btnAddPlannedTask">
+            <span class="plus-glyph" aria-hidden="true">+</span>
+            <span>Nova tarefa</span>
+          </button>
+          <div class="view-filters-bar">
+            <div class="filter-wrap" data-leader-only hidden>
+              <select class="filter-select" id="viewUserSelectPlanned"></select>
+            </div>
+            <div class="filter-wrap">
+              <select class="filter-select" id="carteiraFilterPlanned"></select>
+            </div>
+            <div class="filter-wrap" data-leader-only hidden>
+              <select class="filter-select" id="categoriaFilterPlanned"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="planned-filter-tabs" id="plannedFilters">
+          <button type="button" class="planned-filter-btn active" data-planned-filter="all">
+            Todas <span class="pf-count" id="pfCountAll">0</span>
+          </button>
+          <button type="button" class="planned-filter-btn" data-planned-filter="pending">
+            Pendentes <span class="pf-count" id="pfCountPending">0</span>
+          </button>
+          <button type="button" class="planned-filter-btn" data-planned-filter="done">
+            Finalizadas <span class="pf-count" id="pfCountDone">0</span>
+          </button>
+          <button type="button" class="planned-filter-btn" data-planned-filter="late">
+            Atrasadas <span class="pf-count" id="pfCountLate">0</span>
+          </button>
+        </div>
+
+        <ul class="planned-list" id="plannedList"></ul>
+      </section>
+
+      <!-- VIEW 4: PAINEL (PDF PAGE 5) -->
+      <section class="view" id="view-dashboard">
+        <div class="view-top-row">
+          <div class="view-heading-wrap">
+            <h2 class="month-hero-title" id="dashTitle">PAINEL</h2>
+            <p class="view-sub-note" id="dashSubtitle">Indicadores de desempenho e distribuição semanal</p>
+          </div>
+          <div class="view-filters-bar">
+            <div class="filter-wrap" data-leader-only hidden>
+              <select class="filter-select" id="viewUserSelectDash"></select>
+            </div>
+            <div class="filter-wrap">
+              <select class="filter-select" id="carteiraFilterDash"></select>
+            </div>
+            <div class="filter-wrap" data-leader-only hidden>
+              <select class="filter-select" id="categoriaFilterDash"></select>
+            </div>
+          </div>
+        </div>
+        <div id="dashContent"></div>
+      </section>
+
+      <!-- VIEW 5: EQUIPE (PDF PAGE 6 — LEADER ONLY) -->
+      <section class="view" id="view-team">
+        <div id="teamOverviewWrap"></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<!-- Mobile sidebar overlay -->
+<div class="sidebar-overlay" id="sidebarOverlay" hidden></div>
+
+<!-- MODAL: TAREFA -->
+<div class="modal-backdrop" id="modal" hidden>
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">Nova atividade</h3>
+      <button class="icon-btn" id="modalClose" type="button">✕</button>
+    </div>
+    <form id="modalForm">
+      <label class="field"><span>Título</span>
+        <input type="text" id="fTitle" placeholder="Ex: Reunião de equipe" maxlength="90" required>
+      </label>
+      <label class="field" id="ownerRow" hidden><span>Atribuir a</span>
+        <select id="fOwner"></select>
+      </label>
+      <label class="field"><span>Data</span>
+        <input type="date" id="fDate">
+      </label>
+      <div class="row">
+        <label class="field"><span>Início</span>
+          <input type="time" id="fStart">
+        </label>
+        <label class="field"><span>Fim</span>
+          <input type="time" id="fEnd">
+        </label>
+      </div>
+      <div class="row">
+        <label class="field"><span>Categoria</span>
+          <select id="fCat"></select>
+        </label>
+        <label class="field"><span>Carteira</span>
+          <select id="fCarteira"></select>
+        </label>
+      </div>
+      <label class="field"><span>Prioridade</span>
+        <select id="fPrio">
+          <option value="alta">Alta</option>
+          <option value="media" selected>Média</option>
+          <option value="baixa">Baixa</option>
+        </select>
+      </label>
+      <label class="field"><span>Observações</span>
+        <textarea id="fNotes" rows="2" maxlength="220" placeholder="Detalhes opcionais..."></textarea>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="btnCancel">Cancelar</button>
+        <button type="submit" class="btn primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: DETALHES DO DIA -->
+<div class="modal-backdrop" id="dayDetailModal" hidden>
+  <div class="modal" style="max-width:680px;">
+    <div class="modal-head">
+      <h3 id="dayDetailTitle">Detalhes do dia</h3>
+      <button class="icon-btn" id="dayDetailClose" type="button">✕</button>
+    </div>
+    <div id="dayDetailBody"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="dayDetailBtnClose">Fechar</button>
+      <button type="button" class="btn primary" id="dayDetailBtnAdd" hidden>+ Adicionar tarefa</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: ADICIONAR MEMBRO -->
+<div class="modal-backdrop" id="userModal" hidden>
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-head">
+      <h3 id="userModalTitle">Adicionar membro à equipe</h3>
+      <button class="icon-btn" id="userModalClose" type="button">✕</button>
+    </div>
+    <form id="userForm">
+      <label class="field"><span>Nome completo</span>
+        <input type="text" id="uName" placeholder="Ex: Ana Silva" maxlength="40" required>
+      </label>
+      <label class="field"><span>Cargo na empresa</span>
+        <input type="text" id="uCargo" placeholder="Ex: Analista" maxlength="40">
+      </label>
+      <label class="field"><span>E-mail</span>
+        <input type="email" id="uEmail" placeholder="email@exemplo.com" maxlength="80">
+      </label>
+      <label class="field"><span>Tipo de acesso</span></label>
+      <div class="role-picker" style="margin-bottom:14px;">
+        <button type="button" class="role-opt active" data-role="member">
+          <div class="t">👤 Membro</div>
+          <div class="d">Vê apenas seu próprio cronograma.</div>
+        </button>
+        <button type="button" class="role-opt" data-role="leader">
+          <div class="t">⭐ Líder</div>
+          <div class="d">Vê o painel da equipe e todos os cronogramas.</div>
+        </button>
+      </div>
+      <label class="field"><span>Carteiras</span></label>
+      <div class="carteiras-picker" id="uCarteirasPicker"></div>
+      <div class="custom-carteira-wrap">
+        <input type="text" id="uCarteiraCustom" placeholder="Adicionar carteira (fica disponível para todos)">
+        <button type="button" class="btn ghost" id="uCarteiraAdd">＋</button>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="userBtnCancel">Cancelar</button>
+        <button type="submit" class="btn primary">Salvar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: MEU PERFIL -->
+<div class="modal-backdrop" id="profileModal" hidden>
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-head">
+      <h3 id="profileModalTitle">Meu perfil</h3>
+      <button class="icon-btn" id="profileModalClose" type="button">✕</button>
+    </div>
+    <form id="profileForm">
+      <div class="photo-uploader">
+        <div class="photo-preview" id="pPhotoPreview">?</div>
+        <div class="photo-info">
+          <div class="btns">
+            <button type="button" class="btn ghost" id="pPhotoBtn">📷 Escolher imagem</button>
+            <button type="button" class="btn ghost" id="pPhotoRemoveBtn">Remover</button>
+            <input type="file" id="pPhotoInput" accept="image/*" hidden>
+          </div>
+          <div class="photo-hint">JPG, PNG ou WebP · compactada automaticamente.</div>
+        </div>
+      </div>
+      <label class="field"><span>Nome</span>
+        <input type="text" id="pName" placeholder="Nome e sobrenome" maxlength="40" required>
+      </label>
+      <label class="field"><span>Cargo na empresa</span>
+        <input type="text" id="pCargo" placeholder="Ex: Analista" maxlength="40">
+      </label>
+      <label class="field"><span>E-mail</span>
+        <input type="email" id="pEmail" placeholder="email@exemplo.com" maxlength="80">
+      </label>
+      <label class="field"><span>Carteiras</span></label>
+      <div class="carteiras-picker" id="pCarteirasPicker"></div>
+      <div class="custom-carteira-wrap">
+        <input type="text" id="pCarteiraCustom" placeholder="Adicionar carteira (fica disponível para todos)">
+        <button type="button" class="btn ghost" id="pCarteiraAdd">＋</button>
+      </div>
+      <div class="io-hint" id="profileHoHint" style="margin-top:6px;margin-bottom:0;">
+        Toque nas carteiras acima para selecionar/desselecionar. Meta diária: <b>2h mínimas</b> somando <b>Hora Operacional</b> + <b>Acompanhamento</b>.
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="profileBtnCancel">Cancelar</button>
+        <button type="submit" class="btn primary">Salvar alterações</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: EDITAR MEMBRO -->
+<div class="modal-backdrop" id="editMemberModal" hidden>
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-head">
+      <h3 id="editMemberTitle">Editar membro</h3>
+      <button class="icon-btn" id="editMemberClose" type="button">✕</button>
+    </div>
+    <form id="editMemberForm">
+      <div class="photo-uploader">
+        <div class="photo-preview" id="emPhotoPreview">?</div>
+        <div class="photo-info">
+          <div class="btns">
+            <button type="button" class="btn ghost" id="emPhotoBtn">📷 Escolher imagem</button>
+            <button type="button" class="btn ghost" id="emPhotoRemoveBtn">Remover</button>
+            <input type="file" id="emPhotoInput" accept="image/*" hidden>
+          </div>
+          <div class="photo-hint">JPG, PNG ou WebP · compactada automaticamente.</div>
+        </div>
+      </div>
+      <label class="field"><span>Nome</span>
+        <input type="text" id="emName" placeholder="Nome e sobrenome" maxlength="40" required>
+      </label>
+      <label class="field"><span>Cargo na empresa</span>
+        <input type="text" id="emCargo" placeholder="Ex: Analista" maxlength="40">
+      </label>
+      <label class="field"><span>E-mail</span>
+        <input type="email" id="emEmail" placeholder="email@exemplo.com" maxlength="80">
+      </label>
+      <label class="field"><span>Tipo de acesso</span></label>
+      <div class="role-picker" style="margin-bottom:14px;">
+        <button type="button" class="role-opt" data-em-role="member">
+          <div class="t">👤 Membro</div>
+          <div class="d">Vê apenas seu próprio cronograma.</div>
+        </button>
+        <button type="button" class="role-opt" data-em-role="leader">
+          <div class="t">⭐ Líder</div>
+          <div class="d">Vê o painel da equipe e todos os cronogramas.</div>
+        </button>
+      </div>
+      <label class="field"><span>Carteiras</span></label>
+      <div class="carteiras-picker" id="emCarteirasPicker"></div>
+      <div class="custom-carteira-wrap">
+        <input type="text" id="emCarteiraCustom" placeholder="Adicionar carteira (fica disponível para todos)">
+        <button type="button" class="btn ghost" id="emCarteiraAdd">＋</button>
+      </div>
+      <div class="section-divider">Redefinir senha</div>
+      <label class="field"><span>Nova senha</span>
+        <input type="password" id="emNewPwd" placeholder="Deixe em branco para não alterar" autocomplete="new-password">
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="editMemberBtnCancel">Cancelar</button>
+        <button type="submit" class="btn primary">Salvar alterações</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: ALTERAR SENHA -->
+<div class="modal-backdrop" id="passwordModal" hidden>
+  <div class="modal" style="max-width:440px;">
+    <div class="modal-head">
+      <h3>Alterar senha</h3>
+      <button class="icon-btn" id="passwordModalClose" type="button">✕</button>
+    </div>
+    <form id="passwordForm">
+      <label class="field"><span>Nova senha</span>
+        <input type="password" id="pwNew" placeholder="Mínimo 4 caracteres" autocomplete="new-password" required>
+      </label>
+      <label class="field"><span>Confirmar nova senha</span>
+        <input type="password" id="pwNew2" placeholder="Repita a nova senha" autocomplete="new-password" required>
+      </label>
+      <div class="login-error" id="pwError" hidden></div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="passwordBtnCancel">Cancelar</button>
+        <button type="submit" class="btn primary">Salvar nova senha</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- MODAL: IMPORTAR -->
+<div class="modal-backdrop" id="importModal" hidden>
+  <div class="modal" style="max-width:740px;">
+    <div class="modal-head">
+      <h3>Importar cronograma (Excel)</h3>
+      <button class="icon-btn" id="importModalClose" type="button">✕</button>
+    </div>
+    <div class="io-hint">
+      Colunas obrigatórias: <code>Data</code>, <code>Hora Início</code>, <code>Hora Fim</code>, <code>Descrição</code>, <code>Categoria</code> e <code>Carteira</code>.<br>
+      A coluna <b>Data</b> deve estar no formato <b>DD/MM/AAAA</b>.
+      <span id="importOwnerLine"> Tarefas importadas para <b id="importOwnerName">—</b>.</span>
+    </div>
+    <div class="import-actions">
+      <button type="button" class="btn ghost" id="importDownloadTemplate">⬇️ Baixar planilha-modelo</button>
+    </div>
+    <div id="importLeaderSection" hidden>
+      <div class="section-divider">Destinatários</div>
+      <label class="field"><span>Modo de importação</span></label>
+      <div class="role-picker" style="margin-bottom:14px;">
+        <button type="button" class="role-opt active" data-import-mode="single">
+          <div class="t">👤 Um membro</div>
+          <div class="d">Todas as tarefas vão para uma pessoa.</div>
+        </button>
+        <button type="button" class="role-opt" data-import-mode="multi">
+          <div class="t">👥 Vários membros</div>
+          <div class="d">Duplica as tarefas para as pessoas selecionadas.</div>
+        </button>
+      </div>
+      <div id="importSingleWrap">
+        <label class="field"><span>Membro</span>
+          <select id="importSingleSelect"></select>
+        </label>
+      </div>
+      <div id="importMultiWrap" hidden>
+        <label class="field"><span>Membros selecionados</span></label>
+        <div class="carteiras-picker" id="importMultiPicker" style="margin-bottom:6px;"></div>
+      </div>
+    </div>
+    <label class="field">
+      <span>Arquivo (.xlsx, .xls, .csv)</span>
+      <input type="file" id="importFile" accept=".xlsx,.xls,.csv">
+    </label>
+    <div id="importPreviewWrap" hidden>
+      <div class="import-stats" id="importStats"></div>
+      <div class="import-preview" id="importPreview"></div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="importBtnCancel">Cancelar</button>
+      <button type="button" class="btn primary" id="importConfirmBtn" disabled>Importar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: EXPORTAR -->
+<div class="modal-backdrop" id="exportModal" hidden>
+  <div class="modal" style="max-width:520px;">
+    <div class="modal-head">
+      <h3>Exportar cronogramas</h3>
+      <button class="icon-btn" id="exportModalClose" type="button">✕</button>
+    </div>
+    <div class="io-hint" style="margin-bottom:16px;">
+      Gera uma planilha <b>.xlsx</b> com datas no padrão DD/MM/AAAA.
+    </div>
+    <div class="export-opt active" data-export="all">
+      <div class="ic">📊</div>
+      <div class="tx">
+        <div class="t">Geral + por membro</div>
+        <div class="d">Exporta todas as atividades da equipe</div>
+      </div>
+    </div>
+    <div class="export-opt" data-export="selected">
+      <div class="ic">👤</div>
+      <div class="tx">
+        <div class="t">Somente um membro</div>
+        <div class="d">Escolha quem exportar</div>
+      </div>
+    </div>
+    <div id="exportUserWrap" hidden style="margin-top:10px;">
+      <label class="field"><span>Membro</span>
+        <select id="exportUserSelect"></select>
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="exportBtnCancel">Cancelar</button>
+      <button type="button" class="btn primary" id="exportConfirmBtn">Baixar .xlsx</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: GERENCIAR CARTEIRAS -->
+<div class="modal-backdrop" id="carteirasModal" hidden>
+  <div class="modal" style="max-width:560px;">
+    <div class="modal-head">
+      <h3>Gerenciar carteiras</h3>
+      <button class="icon-btn" id="carteirasModalClose" type="button">✕</button>
+    </div>
+    <div class="io-hint">
+      As carteiras cadastradas aqui ficam disponíveis para <b>toda a equipe</b>.
+    </div>
+    <div class="custom-carteira-wrap" style="margin-bottom:12px;">
+      <input type="text" id="newCarteiraName" placeholder="Nova carteira (ex: XYZ Bank)" maxlength="60">
+      <button type="button" class="btn primary" id="newCarteiraAdd">＋ Adicionar</button>
+    </div>
+    <ul class="carteiras-manage-list" id="carteirasManageList"></ul>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="carteirasModalBtnClose">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<div class="member-tooltip" id="memberTooltip" hidden></div>
+
+<!-- MODAL: DIÁLOGO -->
+<div class="modal-backdrop" id="appDialog" hidden>
+  <div class="modal dialog-modal">
+    <div id="appDialogIcon" class="dialog-icon" hidden>ℹ️</div>
+    <div class="modal-head" style="margin-bottom:10px;">
+      <h3 id="appDialogTitle">Aviso</h3>
+      <button class="icon-btn" id="appDialogClose" type="button">✕</button>
+    </div>
+    <div class="dialog-body" id="appDialogMessage"></div>
+    <div class="modal-actions">
+      <button type="button" class="btn ghost" id="appDialogCancel">Cancelar</button>
+      <button type="button" class="btn primary" id="appDialogOk">OK</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
 </html>
