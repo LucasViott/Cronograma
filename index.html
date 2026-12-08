@@ -518,21 +518,29 @@
       <button class="icon-btn" id="modalClose" type="button">✕</button>
     </div>
     <form id="modalForm">
-      <label class="field"><span>Título</span>
-        <input type="text" id="fTitle" placeholder="Ex: Reunião de equipe" maxlength="90" required>
+      <label class="field"><span id="fTitleLabel">Título</span>
+        <input type="text" id="fTitle" placeholder="Ex: Reunião de equipe" maxlength="120" required>
       </label>
       <label class="field" id="ownerRow" hidden><span>Atribuir a</span>
         <select id="fOwner"></select>
       </label>
-      <label class="field"><span>Data</span>
+      <label class="field" id="fDateRow"><span>Data</span>
         <input type="date" id="fDate">
       </label>
-      <div class="row">
+      <div class="row" id="fTimeRow">
         <label class="field"><span>Início</span>
           <input type="time" id="fStart">
         </label>
         <label class="field"><span>Fim</span>
           <input type="time" id="fEnd">
+        </label>
+      </div>
+      <div class="row" id="fPlannedDateRow" hidden>
+        <label class="field"><span>Data início</span>
+          <input type="date" id="fStartDate">
+        </label>
+        <label class="field"><span>Data fim</span>
+          <input type="date" id="fEndDate">
         </label>
       </div>
       <div class="row">

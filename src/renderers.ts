@@ -8,7 +8,7 @@ import {
   fmtDurationShort, catOf, taskStatus, avatarHTML, durationMin, isoOf,
   mondayOf, todayISO
 } from './utils';
-import { TaskItem, UserProfile } from './types';
+import { TaskItem, PlannedTaskItem, UserProfile } from './types';
 
 const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -432,21 +432,23 @@ export function renderPlanned() {
   const addBtn = $('#btnAddPlannedTask');
   if (addBtn) addBtn.hidden = !canEdit;
 
-  type PlannedEntry = { date: string; task: TaskItem; status: 'done' | 'late' | 'pending' };
+  type PlannedEntry = { date: string; endDate: string; task: PlannedTaskItem; status: 'done' | 'late' | 'pending' };
   const entries: PlannedEntry[] = [];
 
   (Array.isArray(data.planned) ? data.planned : []).forEach(t => {
     if (viewId && viewId !== ALL_MEMBERS && t.ownerId !== viewId) return;
     if (ui.carteiraFilter && t.carteira !== ui.carteiraFilter) return;
     if (ui.categoriaFilter && t.cat !== ui.categoriaFilter) return;
-    const iso = t.date || '';
-    entries.push({ date: iso, task: t, status: taskStatus(t, iso || todayISO()) });
+    const startIso = t.date || '';
+    const endIso = t.endDate || startIso;
+    const checkIso = endIso || startIso || todayISO();
+    entries.push({ date: startIso, endDate: endIso, task: t, status: taskStatus(t, checkIso) });
   });
 
   entries.sort((a, b) => {
     const dc = (a.date || '9999-99-99').localeCompare(b.date || '9999-99-99');
     if (dc !== 0) return dc;
-    return (a.task.start || '99:99').localeCompare(b.task.start || '99:99');
+    return (a.endDate || '9999-99-99').localeCompare(b.endDate || '9999-99-99');
   });
 
   const counts = {
@@ -483,10 +485,13 @@ export function renderPlanned() {
     return;
   }
 
-  list.innerHTML = filtered.map(({ date, task: t, status }) => {
+  list.innerHTML = filtered.map(({ date, endDate, task: t, status }) => {
     const cat = catOf(t.cat);
+    const prio = PRIO[t.prio] || PRIO.media;
     const owner = userById(t.ownerId);
-    const timeRange = t.end ? `${esc(t.start || '--:--')} – ${esc(t.end)}` : (t.start ? esc(t.start) : '');
+    const dateRange = endDate && endDate !== date
+      ? `${fmtDateBR(date)} → ${fmtDateBR(endDate)}`
+      : fmtDateBR(date);
     const statusLabel = status === 'done' ? 'Finalizada' : status === 'late' ? 'Atrasada' : 'Pendente';
 
     return `<li class="planned-card ${t.done ? 'done' : ''} ${status === 'late' ? 'late' : ''}" data-id="${t.id}" data-date="${date}">
@@ -498,12 +503,13 @@ export function renderPlanned() {
             <span class="status-badge ${status}">${statusLabel}</span>
           </div>
           <div class="pl-meta-line">
-            <span class="pl-date-time">${fmtDateBR(date)}${timeRange ? ` · ${timeRange}` : ''}</span>
+            <span class="pl-date-time">${dateRange}</span>
             <span class="meta-cat"><span class="meta-dot" style="--c:${cat.color}"></span>${esc(cat.label)}</span>
             ${t.carteira ? `<span class="meta-carteira">${esc(t.carteira)}</span>` : ''}
+            <span class="meta-prio">${esc(prio.label)}</span>
             ${allView ? `<span class="meta-owner">${avatarHTML(owner)}${esc(owner.name)}</span>` : ''}
           </div>
-          <div class="pl-desc ${t.notes ? '' : 'is-empty'}">${t.notes ? esc(t.notes) : 'Sem descrição adicional'}</div>
+          <div class="pl-desc ${t.notes ? '' : 'is-empty'}">${t.notes ? esc(t.notes) : 'Sem observações'}</div>
         </div>
       </div>
       ${canEdit ? `<div class="planned-card-actions">

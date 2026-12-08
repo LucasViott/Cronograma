@@ -39,6 +39,7 @@ export interface NotificationItem {
 
 export interface PlannedTaskItem extends TaskItem {
   date: string;
+  endDate?: string;
 }
 
 export interface AppData {

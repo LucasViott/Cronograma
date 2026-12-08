@@ -9,7 +9,7 @@ import {
   avatarHTML, timeToMin
 } from './utils';
 import { CATEGORIES, PRIO, PHOTO_SIZE, ALL_MEMBERS } from './constants';
-import { TaskItem, UserProfile } from './types';
+import { TaskItem, PlannedTaskItem, UserProfile } from './types';
 import * as XLSX from 'xlsx';
 import {
   openImportModal as openImportModalHelper,
@@ -41,26 +41,35 @@ export function renderCarteiraPicker(wrapEl: HTMLElement | null, selectedList: s
 }
 
 // 2. MODAL TAREFA (NEW / EDIT)
-let taskModalCtx: { mode: 'new' | 'edit'; scope?: 'daily' | 'planned'; date?: string; item?: TaskItem } | null = null;
+let taskModalCtx: { mode: 'new' | 'edit'; scope?: 'daily' | 'planned'; date?: string; item?: TaskItem | PlannedTaskItem } | null = null;
 
-export function openTaskModal(opts: { mode: 'new' | 'edit'; scope?: 'daily' | 'planned'; date?: string; item?: TaskItem }) {
+export function openTaskModal(opts: { mode: 'new' | 'edit'; scope?: 'daily' | 'planned'; date?: string; item?: TaskItem | PlannedTaskItem }) {
   if (!canEditCurrentView()) return;
   const scope = opts.scope || 'daily';
+  const isPlanned = scope === 'planned';
   taskModalCtx = { ...opts, scope };
-  const item = opts.item || ({} as any);
+  const item = (opts.item || {}) as any;
   const editing = opts.mode === 'edit';
 
   const modalTitle = $('#modalTitle');
   if (modalTitle) {
-    if (scope === 'planned') {
+    if (isPlanned) {
       modalTitle.textContent = editing ? 'Editar tarefa planejada' : 'Nova tarefa planejada';
     } else {
       modalTitle.textContent = editing ? 'Editar atividade' : 'Nova atividade';
     }
   }
 
+  const fTitleLabel = $('#fTitleLabel');
+  if (fTitleLabel) {
+    fTitleLabel.textContent = isPlanned ? 'Descrição da Tarefa' : 'Título';
+  }
+
   const fTitle = $('#fTitle') as HTMLInputElement;
-  if (fTitle) fTitle.value = item.title || '';
+  if (fTitle) {
+    fTitle.value = item.title || '';
+    fTitle.placeholder = isPlanned ? 'Descreva a tarefa planejada...' : 'Ex: Reunião de equipe';
+  }
 
   let defaultOwner = item.ownerId || (ui.viewUserId && ui.viewUserId !== ALL_MEMBERS ? ui.viewUserId : ui.currentUserId);
   const ownerRow = $('#ownerRow');
@@ -71,6 +80,13 @@ export function openTaskModal(opts: { mode: 'new' | 'edit'; scope?: 'daily' | 'p
   } else if (ownerRow) {
     ownerRow.hidden = true;
   }
+
+  const fDateRow = $('#fDateRow');
+  const fTimeRow = $('#fTimeRow');
+  const fPlannedDateRow = $('#fPlannedDateRow');
+  if (fDateRow) fDateRow.hidden = isPlanned;
+  if (fTimeRow) fTimeRow.hidden = isPlanned;
+  if (fPlannedDateRow) fPlannedDateRow.hidden = !isPlanned;
 
   const fCarteira = $('#fCarteira') as HTMLSelectElement;
   if (fCarteira) {
@@ -88,6 +104,12 @@ export function openTaskModal(opts: { mode: 'new' | 'edit'; scope?: 'daily' | 'p
 
   const fEnd = $('#fEnd') as HTMLInputElement;
   if (fEnd) fEnd.value = item.end || '';
+
+  const fStartDate = $('#fStartDate') as HTMLInputElement;
+  if (fStartDate) fStartDate.value = item.date || opts.date || todayISO();
+
+  const fEndDate = $('#fEndDate') as HTMLInputElement;
+  if (fEndDate) fEndDate.value = item.endDate || item.date || opts.date || todayISO();
 
   const fCat = $('#fCat') as HTMLSelectElement;
   if (fCat) {
@@ -395,14 +417,17 @@ export function bindModalListeners() {
 
     if (taskModalCtx.scope === 'planned') {
       if (!Array.isArray(data.planned)) data.planned = [];
+      const startDate = ($('#fStartDate') as HTMLInputElement)?.value || todayISO();
+      const endDate = ($('#fEndDate') as HTMLInputElement)?.value || startDate;
       if (taskModalCtx.mode === 'new') {
         data.planned.push({
           id: uid(),
           ownerId: owner || '',
-          date: newDate,
+          date: startDate,
+          endDate,
           title,
-          start: newStart,
-          end: newEnd,
+          start: '',
+          end: '',
           cat: newCat,
           carteira: newCarteira,
           prio: newPrio,
@@ -414,13 +439,14 @@ export function bindModalListeners() {
       } else if (taskModalCtx.mode === 'edit' && taskModalCtx.item) {
         const idx = data.planned.findIndex(t => t.id === taskModalCtx!.item!.id);
         const wasDone = idx >= 0 ? data.planned[idx].done : false;
-        const updatedItem = {
+        const updatedItem: PlannedTaskItem = {
           id: taskModalCtx.item.id,
           ownerId: owner || taskModalCtx.item.ownerId,
-          date: newDate,
+          date: startDate,
+          endDate,
           title,
-          start: newStart,
-          end: newEnd,
+          start: '',
+          end: '',
           cat: newCat,
           carteira: newCarteira,
           prio: newPrio,
