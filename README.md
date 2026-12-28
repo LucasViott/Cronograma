@@ -1,6 +1,6 @@
 # Cronoplano
 
-Organização do dia da equipe de Qualidade & Treinamento: tarefas do dia, prazos, semana da equipe, visão do mês, painel e equipe. Feito para uso no computador, a partir de 1024 px de largura.
+Organização do dia da equipe de Qualidade & Treinamento: tarefas do dia, prazos, visão do mês, painel e equipe. Feito para uso no computador, a partir de 1024 px de largura.
 
 TypeScript, Vite e Firestore, sem framework.
 

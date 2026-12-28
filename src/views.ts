@@ -2,7 +2,7 @@ import { TESTE } from './config';
 import { CATEGORIES, HORA_OPERACIONAL_MIN, holidayNameOf } from './constants';
 import { avatar, addDays, byTime, cap, catOf, dateOf, daysBetween, durationMin, esc, firstName, fmtBR, fmtDM, fmtDur, fmtLong, fmtMonth, fmtShort, fmtStamp, isoOf, isWeekend, weekStart, plural, taskStatus, timeToMin, todayISO } from './utils';
 import { balao, crono, icon, logo, logoEscuro, logoMini } from './icons';
-import { bar, columns, donut, hint, ranks, ring, trend, type Slice } from './charts';
+import { bar, columns, donut, ranks, ring, trend, type Slice } from './charts';
 import { parseQuick } from './quick';
 import { allTasks, data, findPlanned, findTask, horaOp, isLeader, isTeamView, lateTasks, me, sync, tasksOn, ui, userName, users, viewed, visible } from './store';
 import type { PlannedTaskItem, TaskItem, UserProfile } from './types';
@@ -14,7 +14,7 @@ export const isWorkday = (iso: string) => { const d = dateOf(iso).getDay(); retu
 export const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 
 /* ================= Estrutura ================= */
-const NAV: [string, string, string][] = [['daily', 'day', 'Dia'], ['week', 'week', 'Semana'], ['month', 'month', 'Mês'], ['planned', 'planned', 'Prazos'], ['dashboard', 'dashboard', 'Painel'], ['team', 'team', 'Equipe'], ['settings', 'settings', 'Ajustes']];
+const NAV: [string, string, string][] = [['daily', 'day', 'Dia'], ['month', 'month', 'Mês'], ['planned', 'planned', 'Prazos'], ['dashboard', 'dashboard', 'Painel'], ['team', 'team', 'Equipe'], ['settings', 'settings', 'Ajustes']];
 
 const planLate = () => data.planned.filter(t => t.ownerId && planStatus(t) === 'late' && visibleScope(t)).length;
 const visibleScope = (t: TaskItem) => { const v = viewed(); return v ? t.ownerId === v.id : isLeader(); };
@@ -24,9 +24,9 @@ export function shell(): string {
   const st = { ok: ['cloud', 'Tudo salvo'], saving: ['cloud', 'Salvando'], offline: ['off', 'Sem conexão'], local: ['cloud', 'Salvo no navegador'] }[sync.status];
   const unread = data.notifications.filter(n => n.userId === u.id && !n.seen).length;
   const nl = planLate();
-  const nav = NAV.filter(([k]) => (k !== 'team' && k !== 'week') || isLeader()).map(([k, ic, l]) =>
+  const nav = NAV.filter(([k]) => k !== 'team' || isLeader()).map(([k, ic, l]) =>
     `<button type="button" id="nav-${k}" class="nav nav-${k}" data-a="tab" data-v="${k}" ${ui.tab === k ? 'aria-current="page"' : ''} title="${l}">${ui.tab === k ? '<i class="pill"></i>' : ''}${icon(ic)}<span>${l}</span>${k === 'planned' && nl ? `<b class="n" title="${plural(nl, 'prazo vencido', 'prazos vencidos')}">${nl}</b>` : ''}</button>`).join('');
-  const view = ({ daily, week, month, planned, dashboard, team, settings } as Record<string, () => string>)[ui.tab]();
+  const view = ({ daily, month, planned, dashboard, team, settings } as Record<string, () => string>)[ui.tab]();
   return `<div class="shell ${ui.collapsed ? 'mini' : ''}">
     <aside class="side">
       <div class="brand">${crono(38)}<span>Cronoplano<small>Planejamento da equipe</small></span><button type="button" class="ib fold" id="fold" data-a="fold" aria-expanded="${!ui.collapsed}" aria-label="${ui.collapsed ? 'Expandir menu' : 'Recolher menu'}" title="${ui.collapsed ? 'Expandir menu' : 'Recolher menu'}">${icon('left', 16)}</button></div>
@@ -188,26 +188,6 @@ export function miniCal(): string {
     const ts = tasksOn(d), l = ts.some(t => taskStatus(t, d) === 'late'), hol = holidayNameOf(d);
     return `<button type="button" id="c-${d}" data-a="day" data-v="${d}" class="${+d.slice(5, 7) - 1 !== ui.cal.month ? 'out' : ''} ${d === h ? 'hoje' : ''} ${ts.length ? 'has' : ''} ${l ? 'late' : ''} ${hol ? 'hol' : ''}" ${d === ui.date ? 'aria-current="date"' : ''} aria-label="${esc(fmtLong(d))}, ${plural(ts.length, 'tarefa')}${l ? ', com atraso' : ''}${hol ? ', feriado ' + esc(hol) : ''}">${+d.slice(8)}</button>`;
   }).join('')}</div></section>`;
-}
-
-/* ================= Semana da equipe (líder) ================= */
-function week(): string {
-  const a = weekStart(ui.date), days = Array.from({ length: 7 }, (_, i) => addDays(a, i)), h = todayISO(), v = viewed();
-  const by = new Map(days.map(d => [d, tasksOn(d).sort(byTime)])), all = days.flatMap(d => by.get(d)!), plans = data.planned.filter(t => visible(t));
-  const team = (v ? [v] : users().sort((x, y) => +(x.role === 'leader') - +(y.role === 'leader'))).filter(u => v || !(ui.carteira || ui.cat) || all.some(t => t.ownerId === u.id));
-  const ends = (u: UserProfile, d: string) => plans.filter(t => t.ownerId === u.id && (t.endDate || t.date) === d);
-  // Duas linhas por tarefa; o texto completo aparece ao apontar e o restante no popup.
-  const item = (t: TaskItem, d: string, plan = false) => { const st = taskStatus(t, d), when = plan ? 'Prazo final' : t.start ? t.start + (t.end ? `-${t.end}` : '') : 'Sem hora'; return `<li class="wt ${st}" data-id="${esc(t.id)}" data-k="${esc(t.id)}" ${plan ? 'data-plan' : ''}><button type="button" id="w-${esc(t.id)}" data-a="open-task" aria-haspopup="dialog" ${hint(`<b>${esc(t.title)}</b><small>${esc([when, catOf(t.cat).label, t.carteira || 'Sem carteira', t.prio === 'alta' ? 'Prioridade alta' : '', { done: 'Concluída', late: 'Atrasada', pending: 'Em aberto' }[st]].filter(Boolean).join('. '))}</small>`)}><small>${icon(plan ? 'planned' : t.cat, 13)}<span>${when}</span><em>${esc(t.carteira)}</em>${t.prio === 'alta' ? icon('high', 13) : ''}${t.done ? icon('check', 13) : ''}</small><b>${esc(t.title)}</b></button></li>`; };
-  const rows = team.map(u => {
-    const ts = days.map(d => by.get(d)!.filter(t => t.ownerId === u.id)), l = ts.flat(), dn = l.filter(t => t.done).length;
-    const late = days.reduce((n, d, i) => n + ts[i].filter(t => taskStatus(t, d) === 'late').length, 0), work = days.filter(isWorkday), op = plans.filter(t => t.ownerId === u.id && !t.done).length;
-    const hit = work.filter(d => horaOp(u.id, d, durationMin).total >= HORA_OPERACIONAL_MIN).length, mem = u.role !== 'leader';
-    const fact = (k: string, x: string, cls = '') => `<div class="${cls}"><dt>${k}</dt><dd>${x}</dd></div>`;
-    return `<section class="wr" data-k="wr-${esc(u.id)}" aria-label="${esc(u.name)}"><div class="wp"><div class="gt">${avatar(u, 'lg')}<span><b>${esc(u.name)}</b><small>${esc(u.cargo || (mem ? 'Membro' : 'Líder'))}${u.carteiras.length ? `. ${esc(u.carteiras.join(', '))}` : ''}</small></span></div>${bar(pct(dn, l.length), `${dn} de ${l.length} concluídas`, 'wr' + u.id, 'rd')}<dl>${fact('Concluídas', `${dn} de ${l.length}`)}${fact('Tempo', fmtDur(l.reduce((s, t) => s + durationMin(t), 0)))}${mem ? fact('Meta de 2h', `${hit} de ${plural(work.length, 'dia')}`) : ''}${fact('Atrasadas', String(late), late ? 'late' : '')}${fact('Prazos abertos', String(op))}</dl></div>
-      ${days.map((d, i) => { const m = horaOp(u.id, d, durationMin).total, e = ends(u, d); return `<div class="wc ${isWeekend(d) ? 'fds' : ''} ${d === h ? 'hoje' : ''}">${ts[i].length || e.length ? `<ul>${e.map(t => item(t, d, true)).join('')}${ts[i].map(t => item(t, d)).join('')}</ul>` : ''}${ts[i].length ? `<small class="wf"><span>${fmtDur(ts[i].reduce((s, t) => s + durationMin(t), 0))} no dia</span>${mem && isWorkday(d) ? `<span class="${m >= HORA_OPERACIONAL_MIN ? 'ok' : ''}">${m >= HORA_OPERACIONAL_MIN ? icon('check', 13) : ''}Meta ${fmtDur(m)}</span>` : ''}</small>` : isWeekend(d) ? '' : '<small class="mut">Livre</small>'}${ibtn('new-cell', 'plus', `Nova tarefa para ${firstName(u.name)} em ${fmtDM(d)}`, `data-v="${esc(u.id)}" data-d="${d}"`)}</div>`; }).join('')}</section>`;
-  }).join('');
-  return `${head('Semana', `${scope()}. ${fmtDM(a)} a ${fmtDM(days[6])}. ${plural(all.length, 'tarefa')}, ${all.filter(t => t.done).length} concluídas.`, `<span class="seg">${ibtn('week-1', 'left', 'Semana anterior')}<button type="button" class="btn sm" data-a="cal-today">Atual</button>${ibtn('week1', 'right', 'Próxima semana')}</span>`)}
-  <div class="wk move"><div class="wh">${days.map(d => { const n = by.get(d)!.length, hol = holidayNameOf(d); return `<button type="button" class="${isWeekend(d) ? 'fds' : ''} ${d === h ? 'hoje' : ''}" data-a="open-day" data-v="${d}" title="Abrir ${esc(fmtLong(d))}${hol ? `, feriado: ${esc(hol)}` : ''}"><b>${DIAS[dateOf(d).getDay()]} ${+d.slice(8)}</b><small>${hol ? `Feriado${n ? `, ${n}` : ''}` : n ? (isWeekend(d) ? n : plural(n, 'tarefa')) : ''}</small></button>`; }).join('')}</div>${rows || empty('Ninguém com tarefas neste filtro', 'Limpe os filtros para ver a equipe completa.')}</div>`;
 }
 
 /* ================= Mês ================= */

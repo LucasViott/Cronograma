@@ -34,9 +34,9 @@ function render() {
     app.innerHTML = loginView();
     typed.forEach(([i, v]) => { const f = document.getElementById(i) as HTMLInputElement | null; if (f && v) f.value = v; });
   } else {
-    if ((ui.tab === 'team' || ui.tab === 'week') && !isLeader()) ui.tab = 'daily';
+    if (ui.tab === 'team' && !isLeader()) ui.tab = 'daily';
     app.innerHTML = shell();
-    const ref = ui.tab === 'dashboard' ? ui.period + ui.periodRef : ui.tab === 'month' ? ui.cal.year * 100 + ui.cal.month + '' : ui.tab === 'daily' || ui.tab === 'week' ? ui.date : '', view = `${ui.viewId}`;
+    const ref = ui.tab === 'dashboard' ? ui.period + ui.periodRef : ui.tab === 'month' ? ui.cal.year * 100 + ui.cal.month + '' : ui.tab === 'daily' ? ui.date : '', view = `${ui.viewId}`;
     const mode: Mode = seen.tab !== ui.tab ? 'enter' : seen.ref !== ref || seen.view !== view ? 'slide' : 'same';
     play(app, before, mode, ref < seen.ref ? -1 : 1);
     seen = { tab: ui.tab, ref, view };
@@ -109,7 +109,6 @@ const A: Record<string, (el: HTMLElement, v: string) => void | Promise<void>> = 
   'pop-person': (_, v) => popup(data.users[v]?.name || '', () => popPerson(v), `<button type="button" class="btn red" data-a="new-for" data-v="${esc(v)}">Nova tarefa</button><button type="button" class="btn" data-a="person" data-v="${esc(v)}">Abrir agenda</button>`),
   'go-plans': () => { openDlg()?.close(); go('planned'); }, 'dash-person': (_, v) => { ui.viewId = v; saveUI(); render(); scrollTo({ top: 0, behavior: 'smooth' }); },
   'new-for': (_, v) => { openDlg()?.close(); taskForm({ date: ui.date, owner: v }); },
-  'new-cell': (el, v) => taskForm({ date: el.dataset.d!, owner: v }),
   'open-task': el => {
     const { id, plan } = target(el), c = taskCard(id, plan);
     if (c) modal({ title: c.title, body: c.body, foot: c.foot, id, plan });

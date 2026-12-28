@@ -83,7 +83,7 @@ export function load(): boolean {
         ui.userId = old.userId || old.currentUserId || null;
         const v = old.viewId || old.viewUserId;
         ui.viewId = v && data.users[v] ? v : null;
-        if (['daily', 'week', 'month', 'planned', 'dashboard', 'team', 'settings'].includes(old.tab)) ui.tab = old.tab;
+        if (['daily', 'month', 'planned', 'dashboard', 'team', 'settings'].includes(old.tab)) ui.tab = old.tab;
         ui.carteira = old.carteira || ''; ui.cat = old.cat || '';
         ui.plannedFilter = old.plannedFilter || 'all';
         ui.period = old.period || 'week'; ui.collapsed = !!old.collapsed;
