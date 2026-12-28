@@ -1,20 +1,55 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Cronoplano
 
-# Run and deploy your AI Studio app
+Organização do dia da equipe de Qualidade & Treinamento: tarefas do dia, prazos, visão do mês, painel e equipe.
 
-This contains everything you need to run your app locally.
+TypeScript, Vite e Firestore, sem framework.
 
-View your app in AI Studio: https://ai.studio/apps/1af55237-30f9-457a-87a3-2511f2abd97d
+## Rodar
 
-## Run Locally
+```bash
+bun install
+```
 
-**Prerequisites:**  Node.js
+```bash
+bun run dev
+```
 
+`npm install` também funciona. Abre em http://localhost:3000.
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+| Comando | O que faz |
+| --- | --- |
+| `bun run build` | Gera a pasta `dist` |
+| `bun run test` | Testes da mesclagem de dados e da entrada rápida |
+| `bun run lint` | Checagem de tipos |
+
+## Teste e produção
+
+A chave única é `AMBIENTE`, em `src/config.ts`.
+
+| Valor | Dados | Banco |
+| --- | --- | --- |
+| `teste` | Pessoas e tarefas fictícias, gravadas só no navegador | O código do Firebase nem entra no pacote |
+| `producao` | Dados reais da equipe | Firestore, documento `cronoplano/data` |
+
+## Antes de ativar em produção
+
+1. Exportar uma cópia do documento `cronoplano/data` pelo console do Firebase.
+2. Testar a sincronização com um projeto Firebase separado: ela só foi coberta por testes unitários da mesclagem.
+3. Trocar `AMBIENTE` para `producao` e publicar.
+4. Pedir que todos recarreguem a página. Uma aba antiga aberta ainda grava pelo código anterior.
+
+## Pendências conhecidas
+
+- **Acesso:** o login é feito no navegador, sem Firebase Auth. A separação entre líder e membro existe só na tela.
+- **Tamanho:** todos os dados ficam em um único documento, e o Firestore limita cada documento a 1 MiB. O site avisa o líder a partir de 800 KB.
+
+## Onde fica cada coisa
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `src/store.ts` | Estado, regras e sincronização |
+| `src/merge.ts` | Mesclagem entre aparelhos (função pura, testada) |
+| `src/quick.ts` | Leitura da entrada rápida |
+| `src/views.ts`, `src/forms.ts`, `src/ui.ts` | Telas, formulários e avisos |
+| `src/excel.ts` | Importar e exportar planilhas |
+| `src/demo.ts` | Dados fictícios da versão de teste |

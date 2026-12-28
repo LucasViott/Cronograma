@@ -1,3 +1,6 @@
+export type Prio = 'alta' | 'media' | 'baixa';
+export type Status = 'done' | 'late' | 'pending';
+
 export interface TaskItem {
   id: string;
   ownerId: string;
@@ -6,10 +9,15 @@ export interface TaskItem {
   end: string;
   cat: string;
   carteira: string;
-  prio: 'alta' | 'media' | 'baixa';
+  prio: Prio;
   notes: string;
   done: boolean;
   updatedAt?: number;
+}
+
+export interface PlannedTaskItem extends TaskItem {
+  date: string;
+  endDate?: string;
 }
 
 export interface UserProfile {
@@ -37,11 +45,6 @@ export interface NotificationItem {
   seen: boolean;
 }
 
-export interface PlannedTaskItem extends TaskItem {
-  date: string;
-  endDate?: string;
-}
-
 export interface AppData {
   users: Record<string, UserProfile>;
   daily: Record<string, TaskItem[]>;
@@ -50,21 +53,27 @@ export interface AppData {
   deletedTaskIds: Record<string, number>;
   notifications: NotificationItem[];
   carteiras: string[];
-  updatedAt?: any;
+  /** Última decisão sobre cada carteira. Sem isso, a exclusão era desfeita na sincronização seguinte. */
+  carteiraLog?: Record<string, { on: boolean; at: number }>;
 }
 
+export type Tab = 'daily' | 'month' | 'planned' | 'dashboard' | 'team' | 'settings';
+
 export interface UIState {
-  tab: 'daily' | 'weekly' | 'month' | 'planned' | 'dashboard' | 'team';
+  tab: Tab;
   date: string;
-  calMonth: { year: number; month: number };
-  currentUserId: string | null;
-  viewUserId: string | null;
-  plannedFilter: 'all' | 'pending' | 'done' | 'late';
-  teamFilter: 'all' | 'pending' | 'done' | 'late';
-  teamUserFilter: string;
-  teamCategoriaFilter: string;
-  carteiraFilter: string;
-  categoriaFilter: string;
-  teamPage: number;
-  teamPageSize: number;
+  cal: { year: number; month: number };
+  userId: string | null;
+  viewId: string | null;
+  plannedFilter: 'all' | Status;
+  carteira: string;
+  cat: string;
+  period: 'week' | 'month';
+  periodRef: string;
+  quick: string;
+  allLate: boolean;
+  bell: boolean;
+  collapsed: boolean;
 }
+
+export type SyncStatus = 'ok' | 'saving' | 'offline' | 'local';

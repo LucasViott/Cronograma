@@ -1,16 +1,11 @@
-import { UserProfile } from './types';
+import type { UserProfile } from './types';
+import { TESTE } from './config';
 
-export const STORAGE_KEY = 'cronoplano.v28';
+export const STORAGE_KEY = TESTE ? 'cronoplano.teste.v1' : 'cronoplano.v28';
 export const THEME_KEY = 'cronoplano.theme';
-export const FRIDAY_REMINDER_KEY = 'cronoplano.fridayReminder';
 export const ALL_MEMBERS = '__all__';
 export const PHOTO_SIZE = 120;
 export const HORA_OPERACIONAL_MIN = 120;
-
-export const USER_COLORS = [
-  '#2563eb', '#737373', '#1e40af', '#525252',
-  '#1d4ed8', '#404040', '#1e3a8a', '#666666'
-];
 
 export const DEFAULT_CARTEIRAS = [
   'GM', 'GM Jud', 'GM Fleet', 'Creditas', 'FIAP', 'BMW', 'Honda',
@@ -20,25 +15,25 @@ export const DEFAULT_CARTEIRAS = [
 ];
 
 export const PREDEFINED_USERS: Omit<UserProfile, 'passwordHash' | 'lastActivityAt' | 'photo'>[] = [
-  { id: 'lucas-viotti', name: 'Lucas Viotti', role: 'member', color: '#2563eb', cargo: '', email: '', carteiras: [] },
-  { id: 'illichs-soto', name: 'Illichs Soto', role: 'leader', color: '#1e40af', cargo: '', email: '', carteiras: [] },
-  { id: 'thaina-santos', name: 'Thainá Santos', role: 'member', color: '#60a5fa', cargo: '', email: '', carteiras: [] },
-  { id: 'karla-isabela', name: 'Karla Isabela', role: 'member', color: '#3730a3', cargo: '', email: '', carteiras: [] },
-  { id: 'fabiane-cardoso', name: 'Fabiane Cardoso', role: 'member', color: '#1d4ed8', cargo: '', email: '', carteiras: [] },
-  { id: 'dennis-paiva', name: 'Dennis Paiva', role: 'member', color: '#3b82f6', cargo: '', email: '', carteiras: [] },
-  { id: 'maria-gaik', name: 'Maria Gaik', role: 'member', color: '#1e3a8a', cargo: '', email: '', carteiras: [] },
-  { id: 'joao-miguel', name: 'João Miguel', role: 'member', color: '#737373', cargo: '', email: '', carteiras: [] }
+  { id: 'lucas-viotti', name: 'Lucas Viotti', role: 'member', color: '#202328', cargo: '', email: '', carteiras: [] },
+  { id: 'illichs-soto', name: 'Illichs Soto', role: 'leader', color: '#202328', cargo: '', email: '', carteiras: [] },
+  { id: 'thaina-santos', name: 'Thainá Santos', role: 'member', color: '#202328', cargo: '', email: '', carteiras: [] },
+  { id: 'karla-isabela', name: 'Karla Isabela', role: 'member', color: '#202328', cargo: '', email: '', carteiras: [] },
+  { id: 'fabiane-cardoso', name: 'Fabiane Cardoso', role: 'member', color: '#202328', cargo: '', email: '', carteiras: [] },
+  { id: 'dennis-paiva', name: 'Dennis Paiva', role: 'member', color: '#202328', cargo: '', email: '', carteiras: [] },
+  { id: 'maria-gaik', name: 'Maria Gaik', role: 'member', color: '#202328', cargo: '', email: '', carteiras: [] },
+  { id: 'joao-miguel', name: 'João Miguel', role: 'member', color: '#202328', cargo: '', email: '', carteiras: [] }
 ];
 
-export const CATEGORIES: Record<string, { label: string; color: string }> = {
-  'capacitacao-inicial': { label: 'Capacitação Inicial', color: '#10b981' },
-  'aperfeicoamento': { label: 'Aperfeiçoamento', color: '#8b5cf6' },
-  'acompanhamento': { label: 'Acompanhamento', color: '#ec4899' },
-  'hora-operacional': { label: 'Hora Operacional', color: '#f97316' },
-  'criacao-conteudo': { label: 'Criação de Conteúdo', color: '#06b6d4' },
-  'reuniao': { label: 'Reunião', color: '#f59e0b' },
-  'tempo-administrativo': { label: 'Tempo Administrativo', color: '#a855f7' },
-  'campanha-acao': { label: 'Campanha/Ação', color: '#84cc16' }
+export const CATEGORIES: Record<string, { label: string; short: string }> = {
+  'capacitacao-inicial': { label: 'Capacitação inicial', short: 'Capacitação' },
+  'aperfeicoamento': { label: 'Aperfeiçoamento', short: 'Aperfeiçoamento' },
+  'acompanhamento': { label: 'Acompanhamento', short: 'Acompanhamento' },
+  'hora-operacional': { label: 'Hora operacional', short: 'Hora operacional' },
+  'criacao-conteudo': { label: 'Criação de conteúdo', short: 'Conteúdo' },
+  'reuniao': { label: 'Reunião', short: 'Reunião' },
+  'tempo-administrativo': { label: 'Tempo administrativo', short: 'Administrativo' },
+  'campanha-acao': { label: 'Campanha/ação', short: 'Campanha/ação' }
 };
 
 export const LEGACY_CAT_MAP: Record<string, string> = {

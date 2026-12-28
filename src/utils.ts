@@ -1,29 +1,25 @@
-import { UserProfile, TaskItem } from './types';
 import { CATEGORIES } from './constants';
+import type { Status, TaskItem, UserProfile } from './types';
 
-export const $ = (s: string, r: Document | HTMLElement = document) => r.querySelector(s) as HTMLElement;
-export const $$ = (s: string, r: Document | HTMLElement = document) => Array.from(r.querySelectorAll(s)) as HTMLElement[];
+export const $ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => r.querySelector(s) as T | null;
+export const $$ = <T extends HTMLElement = HTMLElement>(s: string, r: ParentNode = document) => Array.from(r.querySelectorAll(s)) as T[];
 
-export function uid(): string {
-  return Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+export const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+
+export function esc(s: unknown): string {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
-export function esc(s: any): string {
-  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] || c));
-}
-
-export function initialOf(name: string): string {
-  return (name || '?').trim().charAt(0).toUpperCase() || '?';
-}
-
-export function firstNameOf(name: string): string {
-  return (name || '').trim().split(/\s+/)[0] || '';
-}
+export const plural = (n: number, um: string, varios = um + 's') => `${n} ${n === 1 ? um : varios}`;
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const firstName = (n: string) => (n || '').trim().split(/\s+/)[0] || '';
+export const pad = (n: number) => String(n).padStart(2, '0');
 
 export function normalizeName(s: string): string {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ');
 }
 
+/** Mesmo formato da versão atual, para que as senhas já cadastradas continuem valendo. */
 export function hashPassword(pwd: string): string {
   const s = 'cronoplano:' + String(pwd || '');
   let h = 0x811c9dc5;
@@ -34,229 +30,83 @@ export function hashPassword(pwd: string): string {
   return (h >>> 0).toString(16);
 }
 
-export function todayISO(): string {
-  return new Date().toLocaleDateString('sv-SE');
-}
-
-export function isoOf(dt: Date): string {
-  return dt.toLocaleDateString('sv-SE');
-}
-
-export function fmtDateFull(iso: string): string {
-  if (!iso) return '';
+/* ---------- Datas (sempre locais, sempre AAAA-MM-DD por dentro) ---------- */
+export const isoOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const todayISO = () => isoOf(new Date());
+export function dateOf(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' });
+  return new Date(y, m - 1, d);
 }
-
-export function fmtDateLong(iso: string): string {
-  if (!iso) return '';
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
+export function addDays(iso: string, n: number): string {
+  const d = dateOf(iso);
+  d.setDate(d.getDate() + n);
+  return isoOf(d);
 }
-
-export function fmtDateTimeShort(isoTs: string): string {
-  if (!isoTs) return '';
-  const dt = new Date(isoTs);
-  if (isNaN(dt.getTime())) return '';
-  const dd = String(dt.getDate()).padStart(2, '0');
-  const mm = String(dt.getMonth() + 1).padStart(2, '0');
-  const hh = String(dt.getHours()).padStart(2, '0');
-  const mi = String(dt.getMinutes()).padStart(2, '0');
-  return `${dd}/${mm} ${hh}:${mi}`;
-}
-
-export function timeToMin(t: string): number | null {
-  if (!t || !t.includes(':')) return null;
-  const [h, m] = t.split(':').map(Number);
-  if (isNaN(h) || isNaN(m)) return null;
-  return h * 60 + m;
-}
-
-export function durationMin(item: { start?: string; end?: string }): number {
-  const a = timeToMin(item.start || '');
-  const b = timeToMin(item.end || '');
-  if (a === null || b === null) return 0;
-  let d = b - a;
-  if (d < 0) d += 1440;
-  return d;
-}
-
-export function fmtDuration(min: number): string {
-  if (!min) return '0h';
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  return m ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`;
-}
-
-export function fmtDurationShort(min: number): string {
-  if (!min) return '0h';
-  const h = Math.floor(min / 60);
-  const m = min % 60;
-  if (h && m) return `${h}h${String(m).padStart(2, '0')}`;
-  if (h) return `${h}h`;
-  return `${m}min`;
-}
-
-export function catOf(key: string) {
-  return CATEGORIES[key] || { label: 'Sem categoria', color: '#7a7a7a' };
-}
-
-export function taskStatus(task: TaskItem, dateIso: string): 'done' | 'late' | 'pending' {
-  if (task.done) return 'done';
-  if (dateIso < todayISO()) return 'late';
-  return 'pending';
-}
-
-export function avatarHTML(user: UserProfile | null | undefined, cls = ''): string {
-  const u = user || ({} as any);
-  const color = u.color || '#666';
-  if (u.photo) {
-    return `<span class="avatar ${cls}" style="background-color:${color};background-image:url('${u.photo}');background-size:cover;background-position:center;"></span>`;
-  }
-  return `<span class="avatar ${cls}" style="background:${color}">${initialOf(u.name)}</span>`;
-}
-
-export function applyAvatar(el: HTMLElement | null, user: UserProfile | null | undefined) {
-  if (!el) return;
-  const u = user || ({} as any);
-  const color = u.color || '#666';
-  if (u.photo) {
-    el.textContent = '';
-    el.style.background = '';
-    el.style.backgroundColor = color;
-    el.style.backgroundImage = `url('${u.photo}')`;
-    el.style.backgroundSize = 'cover';
-    el.style.backgroundPosition = 'center';
-  } else {
-    el.textContent = initialOf(u.name);
-    el.style.background = color;
-    el.style.backgroundImage = '';
-    el.style.backgroundSize = '';
-    el.style.backgroundPosition = '';
-  }
-}
-
-export function resizeImageFile(file: File, maxSize = 120): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (!file || !/^image\//.test(file.type)) {
-      reject(new Error('O arquivo selecionado não é uma imagem válida.'));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = e => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const scale = Math.min(maxSize / img.width, maxSize / img.height, 1);
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error('Falha ao processar canvas'));
-          return;
-        }
-        ctx.fillStyle = '#151515';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.65));
-      };
-      img.onerror = () => reject(new Error('Erro ao carregar imagem'));
-      img.src = e.target?.result as string;
-    };
-    reader.onerror = () => reject(new Error('Erro ao ler arquivo'));
-    reader.readAsDataURL(file);
-  });
-}
-
-export function mondayOf(iso: string): Date {
-  const [y, m, d] = iso.split('-').map(Number);
+export const mondayOf = (iso: string) => addDays(iso, -((dateOf(iso).getDay() + 6) % 7));
+export const daysBetween = (a: string, b: string) => Math.round((dateOf(b).getTime() - dateOf(a).getTime()) / 86400000);
+/** Rejeita datas que não existem, como 31/02. */
+export function makeISO(y: number, m: number, d: number): string | null {
   const dt = new Date(y, m - 1, d);
-  const dow = dt.getDay();
-  const offset = dow === 0 ? -6 : 1 - dow;
-  dt.setDate(dt.getDate() + offset);
-  return dt;
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d ? isoOf(dt) : null;
+}
+const loc = (iso: string, o: Intl.DateTimeFormatOptions) => dateOf(iso).toLocaleDateString('pt-BR', o);
+export const fmtLong = (iso: string) => cap(loc(iso, { weekday: 'long', day: 'numeric', month: 'long' }));
+export const fmtShort = (iso: string) => loc(iso, { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '');
+export const fmtDM = (iso: string) => iso ? iso.slice(8) + '/' + iso.slice(5, 7) : '';
+export const fmtBR = (iso: string) => iso ? `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '';
+export const fmtMonth = (y: number, m: number) => cap(new Date(y, m, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }));
+export function fmtStamp(ts: string): string {
+  const d = new Date(ts);
+  return isNaN(d.getTime()) ? '' : `${pad(d.getDate())}/${pad(d.getMonth() + 1)} às ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function showDialog(opts: {
-  title?: string;
-  message?: string;
-  confirmText?: string;
-  cancelText?: string;
-  showCancel?: boolean;
-  icon?: string;
-  iconVariant?: string;
-  danger?: boolean;
-}): Promise<boolean> {
-  return new Promise(resolve => {
-    const backdrop = $('#appDialog');
-    const titleEl = $('#appDialogTitle');
-    const msgEl = $('#appDialogMessage');
-    const iconEl = $('#appDialogIcon');
-    const okBtn = $('#appDialogOk');
-    const cancelBtn = $('#appDialogCancel');
-    const closeBtn = $('#appDialogClose');
+/* ---------- Horas ---------- */
+export function timeToMin(t: string): number | null {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(t || '');
+  return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : null;
+}
+/** Fim antes do início conta zero. A versão atual somava 24 h e inflava os indicadores. */
+export function durationMin(t: { start?: string; end?: string }): number {
+  const a = timeToMin(t.start || ''), b = timeToMin(t.end || '');
+  return a === null || b === null || b <= a ? 0 : b - a;
+}
+export function fmtDur(min: number): string {
+  const h = Math.floor(min / 60), m = min % 60;
+  return h && m ? `${h}h${pad(m)}` : h ? `${h}h` : m ? `${m} min` : '0h';
+}
 
-    titleEl.textContent = opts.title || 'Aviso';
-    msgEl.innerHTML = opts.message || '';
-    okBtn.textContent = opts.confirmText || 'OK';
-    cancelBtn.textContent = opts.cancelText || 'Cancelar';
-    cancelBtn.hidden = !opts.showCancel;
+/* ---------- Tarefas e pessoas ---------- */
+export const catOf = (k: string) => CATEGORIES[k] || { label: 'Sem categoria', short: 'Sem categoria' };
+export const taskStatus = (t: TaskItem, iso: string): Status => t.done ? 'done' : iso < todayISO() ? 'late' : 'pending';
+export const byTime = (a: TaskItem, b: TaskItem) => (a.start || '99').localeCompare(b.start || '99') || a.title.localeCompare(b.title);
 
-    if (opts.icon) {
-      iconEl.hidden = false;
-      iconEl.textContent = opts.icon;
-      iconEl.className = 'dialog-icon ' + (opts.iconVariant || '');
-    } else {
-      iconEl.hidden = true;
-    }
+export function initials(name: string): string {
+  const p = (name || '?').trim().split(/\s+/);
+  return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase();
+}
+export function avatar(u: Pick<UserProfile, 'name' | 'photo' | 'id'>, cls = ''): string {
+  const ok = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u.photo || '');
+  let h = 0;
+  for (const c of u.id || '') h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return ok
+    ? `<span class="av ${cls}" aria-hidden="true"><img src="${u.photo}" alt=""></span>`
+    : `<span class="av av${h % 4} ${cls}" aria-hidden="true">${esc(initials(u.name))}</span>`;
+}
 
-    okBtn.className = 'btn ' + (opts.danger ? 'primary danger-btn' : 'primary');
-    backdrop.hidden = false;
-
-    const cleanup = () => {
-      okBtn.removeEventListener('click', onOk);
-      cancelBtn.removeEventListener('click', onCancel);
-      closeBtn.removeEventListener('click', onCancel);
-      backdrop.removeEventListener('click', onBackdrop);
-      document.removeEventListener('keydown', onKey);
-      backdrop.hidden = true;
+export function resizeImageFile(file: File, max = 120): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!/^image\//.test(file.type)) return reject(new Error('Escolha um arquivo de imagem (JPG, PNG ou WebP).'));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      // Corte quadrado central: a foto aparece em círculo e não pode distorcer.
+      const side = Math.min(img.width, img.height), out = Math.min(max, side);
+      const c = document.createElement('canvas');
+      c.width = c.height = out;
+      c.getContext('2d')!.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, out, out);
+      URL.revokeObjectURL(url);
+      resolve(c.toDataURL('image/jpeg', 0.7));
     };
-
-    const onOk = () => { cleanup(); resolve(true); };
-    const onCancel = () => { cleanup(); resolve(false); };
-    const onBackdrop = (e: MouseEvent) => { if (e.target === backdrop) { cleanup(); resolve(false); } };
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { cleanup(); resolve(false); } };
-
-    okBtn.addEventListener('click', onOk);
-    cancelBtn.addEventListener('click', onCancel);
-    closeBtn.addEventListener('click', onCancel);
-    backdrop.addEventListener('click', onBackdrop);
-    document.addEventListener('keydown', onKey);
-    setTimeout(() => okBtn.focus(), 60);
-  });
-}
-
-export function showAlert(message: string, title?: string, opts?: { icon?: string; iconVariant?: string; danger?: boolean; confirmText?: string }) {
-  return showDialog({
-    title: title || 'Aviso',
-    message,
-    confirmText: opts?.confirmText || 'OK',
-    showCancel: false,
-    icon: opts?.icon || 'ℹ️',
-    iconVariant: opts?.iconVariant || '',
-    danger: !!opts?.danger
-  });
-}
-
-export function showConfirm(message: string, title?: string, opts?: { icon?: string; iconVariant?: string; danger?: boolean; confirmText?: string; cancelText?: string }) {
-  return showDialog({
-    title: title || 'Confirmação',
-    message,
-    confirmText: opts?.confirmText || 'Confirmar',
-    cancelText: opts?.cancelText || 'Cancelar',
-    showCancel: true,
-    icon: opts?.icon || '❓',
-    iconVariant: opts?.iconVariant || '',
-    danger: !!opts?.danger
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Não foi possível abrir esta imagem. Tente outra.')); };
+    img.src = url;
   });
 }

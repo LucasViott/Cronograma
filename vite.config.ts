@@ -1,27 +1,21 @@
-import tailwindcss from '@tailwindcss/vite';
-import react from '@vitejs/plugin-react';
-import path from 'path';
-import {defineConfig} from 'vite';
+import { readFileSync } from 'node:fs';
+import { defineConfig, type Plugin } from 'vite';
 
-export default defineConfig(() => {
+/** Em teste, troca src/firebase.ts por um módulo vazio: o pacote sai sem nenhum acesso ao banco real. */
+const isolaTeste = (): Plugin => {
+  const producao = /AMBIENTE = 'producao'/.test(readFileSync(new URL('./src/config.ts', import.meta.url), 'utf8'));
   return {
-    plugins: [react(), tailwindcss()],
-    resolve: {
-      alias: {
-        '@': path.resolve(__dirname, '.'),
-      },
-    },
-    build: {
-      rollupOptions: {
-        external: [/^https:\/\//],
-      },
-    },
-    server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
-      hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
-      watch: process.env.DISABLE_HMR === 'true' ? null : {},
-    },
+    name: 'isola-teste', enforce: 'pre',
+    resolveId: id => !producao && /\/firebase$/.test(id) ? '\0sem-banco' : null,
+    load: id => id === '\0sem-banco' ? 'export {}' : null
   };
+};
+
+export default defineConfig({
+  plugins: [isolaTeste()],
+  server: {
+    // O AI Studio desliga o HMR pela variável DISABLE_HMR.
+    hmr: process.env.DISABLE_HMR !== 'true',
+    watch: process.env.DISABLE_HMR === 'true' ? null : {}
+  }
 });
