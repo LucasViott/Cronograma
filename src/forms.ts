@@ -2,7 +2,7 @@ import { CATEGORIES } from './constants';
 import { $, $$, avatar, byTime, durationMin, esc, fmtDM, fmtDur, hashPassword, normalizeName, resizeImageFile, timeToMin } from './utils';
 import { icon } from './icons';
 import { fail, modal, toast } from './ui';
-import { addPlanned, addTask, addUser, commit, data, findCarteira, findPlanned, findTask, goTo, isLeader, me, nameTaken, setCarteira, ui, updatePlanned, updateTask, users, viewed } from './store';
+import { addPlanned, addTask, addUser, commit, data, findCarteira, findPlanned, findTask, goTo, isLeader, me, nameTaken, setCarteira, ui, updatePlanned, updateTask, users, viewed, visible } from './store';
 import type { Prio, TaskItem, UserProfile } from './types';
 
 const val = (d: HTMLElement, s: string) => ($<HTMLInputElement>(s, d)?.value || '').trim();
@@ -62,11 +62,12 @@ export function taskForm(o: { id?: string; plan?: boolean; date?: string; owner?
         toast(o.id ? 'Prazo atualizado.' : 'Prazo criado.');
       } else {
         const day = val(d, '#t-date');
+        let extra = '';
         if (!day) return fail(d, 'Informe a data.', '#t-date');
         if (end && !start) return fail(d, 'Informe também a hora de início.', '#t-start');
         if (start && end && end <= start) return fail(d, 'O fim precisa ser depois do início.', '#t-end');
-        if (o.id) updateTask(o.id, { ...base, start, end }, day); else addTask(day, { ...base, start, end });
-        toast(o.id ? 'Tarefa atualizada.' : day === ui.date ? 'Tarefa adicionada.' : `Tarefa adicionada em ${fmtDM(day)}.`);
+        if (o.id) updateTask(o.id, { ...base, start, end }, day); else { const t = addTask(day, { ...base, start, end }); if (!visible(t)) extra = ' Ela não aparece com o filtro atual.'; }
+        toast(o.id ? 'Tarefa atualizada.' : `Tarefa adicionada${day === ui.date ? '' : ` em ${fmtDM(day)}`}.${extra}`);
         if (o.id && day !== iso && ui.tab === 'daily' && iso === ui.date) goTo(day);
       }
       if (o.draft) ui.quick = '';
@@ -128,11 +129,13 @@ export function userForm(id?: string) {
     },
     onOk: d => {
       const name = val(d, '#u-name').replace(/\s+/g, ' '), email = val(d, '#u-email'), pwd = $<HTMLInputElement>('#u-pwd', d)?.value || '';
+      const cur = u && data.users[u.id];
+      if (u && !cur) return fail(d, 'Esta pessoa foi removida por outro líder.');
       if (name.split(' ').length < 2) return fail(d, 'Informe nome e sobrenome. É com eles que a pessoa entra no sistema.', '#u-name');
       if (nameTaken(name, id)) return fail(d, 'Já existe uma pessoa com este nome. Diferencie pelo sobrenome.', '#u-name');
       if (email && !/^\S+@\S+\.\S+$/.test(email)) return fail(d, 'Confira o e-mail: falta uma parte do endereço.', '#u-email');
       if (pwd && pwd.length < 4) return fail(d, 'A nova senha precisa de pelo menos 4 caracteres.', '#u-pwd');
-      const role = (admin ? $<HTMLInputElement>('[name=role]:checked', d)!.value : u!.role) as UserProfile['role'];
+      const role = (admin ? $<HTMLInputElement>('[name=role]:checked', d)!.value : cur!.role) as UserProfile['role'];
       const p = { name, email, role, cargo: val(d, '#u-cargo'), carteiras: [...sel] };
       if (u) data.users[u.id] = { ...data.users[u.id], ...p, photo, ...(pwd ? { passwordHash: hashPassword(pwd) } : {}), updatedAt: Date.now() };
       else addUser(p);

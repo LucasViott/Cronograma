@@ -26,7 +26,8 @@ export function shut(d: HTMLDialogElement) {
 export function leave(el: HTMLElement | null, then: () => void) {
   if (calm() || !el) return then();
   el.classList.add('going');
-  el.animate([{ transform: 'none', opacity: 1 }, { transform: 'none', opacity: 1, offset: .45 }, { transform: 'translateX(28px)', opacity: 0 }], { duration: 340, easing: 'ease-in', fill: 'forwards' }).onfinish = then;
+  el.animate([{ transform: 'none', opacity: 1 }, { transform: 'none', opacity: 1, offset: .45 }, { transform: 'translateX(28px)', opacity: 0 }], { duration: 340, easing: 'ease-in', fill: 'forwards' });
+  setTimeout(then, 340); // relógio próprio: a linha pode sair da tela no meio da animação
 }
 
 /* ---------- Continuidade entre um desenho e outro ---------- */

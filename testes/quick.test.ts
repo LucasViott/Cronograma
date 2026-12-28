@@ -36,3 +36,10 @@ test('utilitários', () => {
   assert.equal(makeISO(2026, 2, 31), null);
   assert.equal(weekStart('2027-01-02'), '2026-12-27');
 });
+
+test('filtro ativo preenche carteira e categoria quando a frase não diz', () => {
+  const base = { date: '2026-12-28', today: '2026-12-28', ownerId: 'x', carteiras: ['GM', 'Safra'], users: [], carteira: 'Safra', cat: 'reuniao' };
+  const a = parseQuick('Coisa qualquer', base), b = parseQuick('Escuta GM', base);
+  assert.deepEqual([a.carteira, a.cat], ['Safra', 'reuniao']);
+  assert.deepEqual([b.carteira, b.cat], ['GM', 'acompanhamento']);
+});

@@ -1,7 +1,7 @@
 import { TESTE } from './config';
 import { CATEGORIES, LEGACY_CAT_MAP, PREDEFINED_USERS, STORAGE_KEY } from './constants';
 import { emptyData, mergeAppData } from './merge';
-import { normalizeName, todayISO, uid } from './utils';
+import { normalizeName, pad, timeToMin, todayISO, uid } from './utils';
 import type { AppData, PlannedTaskItem, SyncStatus, TaskItem, UIState, UserProfile } from './types';
 
 export const data: AppData = emptyData();
@@ -49,15 +49,21 @@ export const findPlanned = (id: string) => data.planned.find(t => t.id === id) |
 function persist() {
   try {
     const { quick, bell, filt, showDone, ...keep } = ui;
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, ui: keep }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, ui: keep, dirty: sync.dirty }));
   } catch (e) { console.warn('Não foi possível gravar neste navegador:', e); }
 }
 export const saveUI = persist;
 
 function replaceData(d: AppData) { Object.assign(data, d); }
 
+const isISO = (v: unknown) => /^\d{4}-\d{2}-\d{2}$/.test(String(v));
 function tidy() {
+  // O banco vem de versões anteriores: campos ausentes ou fora do formato não podem quebrar a tela.
+  const hour = (v: unknown) => { const m = timeToMin(String(v ?? '')); return m === null ? '' : `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
   const fix = (t: TaskItem) => {
+    t.title = String(t.title || 'Sem título'); t.notes = String(t.notes || ''); t.done = !!t.done;
+    t.start = hour(t.start); t.end = hour(t.end);
+    if (!['alta', 'media', 'baixa'].includes(t.prio)) t.prio = 'media';
     if (LEGACY_CAT_MAP[t.cat]) t.cat = LEGACY_CAT_MAP[t.cat];
     if (t.cat && !CATEGORIES[t.cat]) t.cat = 'capacitacao-inicial';
     if (typeof t.carteira !== 'string') t.carteira = '';
@@ -66,8 +72,13 @@ function tidy() {
   Object.values(data.daily).forEach(a => a.forEach(fix));
   if (!Array.isArray(data.planned)) data.planned = [];
   data.planned.forEach(fix);
+  for (const t of data.planned) {
+    if (!isISO(t.date)) t.date = isISO(t.endDate) ? t.endDate! : todayISO();
+    if (t.endDate && !isISO(t.endDate)) t.endDate = t.date;
+  }
+  data.notifications = (data.notifications || []).filter(n => n?.id && isISO(n.taskDate)).map(n => ({ ...n, at: String(n.at || '') }));
   data.carteiraLog ||= {};
-  for (const u of Object.values(data.users)) u.carteiras = Array.isArray(u.carteiras) ? u.carteiras : [];
+  for (const u of Object.values(data.users)) { u.name = String(u.name || 'Sem nome'); u.carteiras = Array.isArray(u.carteiras) ? u.carteiras : []; }
 }
 
 export function load(): boolean {
@@ -76,7 +87,9 @@ export function load(): boolean {
     const p = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     if (p?.users) {
       found = true;
-      const { ui: old, ...rest } = p;
+      const { ui: old, dirty, ...rest } = p;
+      // Fechou o navegador antes de enviar: a pendência é retomada assim que o banco responder.
+      if (!TESTE) sync.dirty = dirty !== false;
       replaceData({ ...emptyData(), ...rest });
       if (old) {
         // Chaves antigas (currentUserId) continuam valendo, para ninguém precisar entrar de novo.
@@ -119,19 +132,29 @@ function absorb(remoteData: Partial<AppData> | null) {
 
 export async function connect() {
   if (TESTE) return;
+  window.addEventListener('online', retry);
+  window.setInterval(retry, 10000);
+  await open();
+}
+const retry = () => { if (!remote) void open(); else if (sync.dirty) void flush(); };
+
+let opening = false;
+async function open() {
+  if (opening) return;
+  opening = true;
   try {
     // A condição precisa estar aqui dentro para o empacotador descartar o Firebase na versão de teste.
     remote = TESTE ? null : await import('./firebase');
     remote!.listen(d => {
+      const first = !sync.ready;
       absorb(d);
       sync.ready = true;
       if (!sync.dirty) sync.status = 'ok';
       if (!d) commit(); // banco ainda vazio: grava o cadastro inicial
+      else if (first && sync.dirty) void flush();
       onChange();
     }, () => setSync('offline'));
-  } catch { setSync('offline'); }
-  window.addEventListener('online', () => sync.dirty && flush());
-  window.setInterval(() => sync.dirty && flush(), 10000);
+  } catch { remote = null; setSync('offline'); } finally { opening = false; }
 }
 
 export async function flush(): Promise<boolean> {
@@ -148,6 +171,7 @@ export async function flush(): Promise<boolean> {
     absorb(await Promise.race([remote.save(() => data), timeout]));
     sync.dirty = rev !== sent;
     sync.status = sync.dirty ? 'saving' : 'ok';
+    persist();
     onChange();
     return true;
   } catch (e) {
@@ -162,9 +186,9 @@ export async function flush(): Promise<boolean> {
 
 export function commit() {
   rev++;
+  if (!TESTE) sync.dirty = true;
   persist();
   if (!TESTE) {
-    sync.dirty = true;
     sync.status = 'saving';
     clearTimeout(timer);
     timer = window.setTimeout(flush, 800);
