@@ -224,3 +224,4 @@ dialog form { display: flex; flex-direction: column; max-height: calc(100dvh - 2
 }
 @media (prefers-reduced-motion: reduce) { .sk i, .hello * { animation: none; } }
 @media (prefers-reduced-transparency: reduce) { .side, .side nav { background: var(--bg) !important; backdrop-filter: none; } }
+.still, .still * { animation: none !important; }

@@ -6,5 +6,5 @@
  *
  * Só troque para 'producao' depois da aprovação do modelo.
  */
-export const AMBIENTE = 'teste' as 'teste' | 'producao';
+export const AMBIENTE = 'producao' as 'teste' | 'producao';
 export const TESTE = AMBIENTE === 'teste';

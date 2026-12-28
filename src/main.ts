@@ -31,7 +31,9 @@ function render() {
     // Pessoa já identificada, banco ainda respondendo: mostra o esqueleto da tela, não a entrada.
     if (ui.userId && !sync.ready && sync.status !== 'offline') { app.innerHTML = skeleton; document.documentElement.classList.add('on'); return; }
 
+    const again = !!$('.login', app);
     app.innerHTML = loginView();
+    if (again) $('.login', app)!.classList.add('still'); // a entrada só anima na primeira vez
     typed.forEach(([i, v]) => { const f = document.getElementById(i) as HTMLInputElement | null; if (f && v) f.value = v; });
   } else {
     if (ui.tab === 'team' && !isLeader()) ui.tab = 'daily';
