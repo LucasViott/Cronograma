@@ -57,7 +57,7 @@ export interface AppData {
   carteiraLog?: Record<string, { on: boolean; at: number }>;
 }
 
-export type Tab = 'daily' | 'month' | 'planned' | 'dashboard' | 'team' | 'settings';
+export type Tab = 'daily' | 'week' | 'month' | 'planned' | 'dashboard' | 'team' | 'settings';
 
 export interface UIState {
   tab: Tab;

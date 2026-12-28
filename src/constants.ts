@@ -1,7 +1,7 @@
 import type { UserProfile } from './types';
 import { TESTE } from './config';
 
-export const STORAGE_KEY = TESTE ? 'cronoplano.teste.v1' : 'cronoplano.v28';
+export const STORAGE_KEY = TESTE ? 'cronoplano.teste.v2' : 'cronoplano.v28';
 export const THEME_KEY = 'cronoplano.theme';
 export const ALL_MEMBERS = '__all__';
 export const PHOTO_SIZE = 120;

@@ -58,7 +58,7 @@ export function play(root: HTMLElement, a: Snap, mode: Mode, dir = 1) {
   if (pop && !a.pop) pop.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.03)', opacity: 1, offset: .65 }, { transform: 'none' }], { duration: 320, easing: 'ease-out' });
 
   if (mode === 'enter') {
-    // O cabeçalho só esmaece: ele contém o botão fixo do celular, que um transform tiraria do lugar.
+    // O cabeçalho só esmaece: título e filtros ficam no mesmo lugar entre as telas.
     $$('main > *', root).forEach((e, i) => e.animate(e.matches('.head') ? [{ opacity: 0 }, { opacity: 1 }] : [{ transform: 'translateY(18px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: Math.min(i, 6) * 55, easing: OUT, fill: 'backwards' }));
     return;
   }

@@ -42,7 +42,9 @@ export function addDays(iso: string, n: number): string {
   d.setDate(d.getDate() + n);
   return isoOf(d);
 }
-export const mondayOf = (iso: string) => addDays(iso, -((dateOf(iso).getDay() + 6) % 7));
+/** A semana começa no domingo em todas as telas. */
+export const weekStart = (iso: string) => addDays(iso, -dateOf(iso).getDay());
+export const isWeekend = (iso: string) => dateOf(iso).getDay() % 6 === 0;
 export const daysBetween = (a: string, b: string) => Math.round((dateOf(b).getTime() - dateOf(a).getTime()) / 86400000);
 /** Rejeita datas que não existem, como 31/02. */
 export function makeISO(y: number, m: number, d: number): string | null {

@@ -47,6 +47,14 @@ export function demoData(): AppData {
       });
     });
   }
+  // Fora do expediente a agenda fictícia ficaria sem tarefa atual; estas duas mantêm a tela Dia avaliável.
+  const hr = new Date().getHours();
+  if (hr >= 6 && hr < 22) for (const [i, [id, , role, , cs]] of P.entries()) {
+    const at = (x: number) => String(x).padStart(2, '0') + ':00', mine = (d.daily[hoje] ||= []);
+    if (role === 'leader' || i === 5) continue;
+    const open = (a: number) => mine.some(t => t.ownerId === id && !t.done && t.start <= at(a) && t.end > at(a));
+    [hr, hr + 1].forEach((x, k) => { if (!open(x)) mine.push({ id: `demo-${n++}`, ownerId: id, title: ['Monitoria de atendimentos', 'Devolutiva para a supervisão'][k], cat: ['acompanhamento', 'reuniao'][k], start: at(x), end: at(x + 1), carteira: pick(cs), prio: 'media', notes: '', done: false, updatedAt: agora }); });
+  }
   const pl = (o: string, title: string, cat: string, carteira: string, a: number, b: number, prio: Prio, done = false, notes = '') =>
     d.planned.push({ id: `plan-${n++}`, ownerId: o, title, cat, carteira, date: addDays(hoje, a), endDate: addDays(hoje, b), start: '', end: '', prio, notes, done, updatedAt: agora });
   pl('bruno-lima', 'Roteiro da turma de janeiro', 'capacitacao-inicial', 'GM', -3, 2, 'alta', false, 'Incluir simulação de acordo.');

@@ -34,11 +34,9 @@ function render() {
     app.innerHTML = loginView();
     typed.forEach(([i, v]) => { const f = document.getElementById(i) as HTMLInputElement | null; if (f && v) f.value = v; });
   } else {
-    if (ui.tab === 'team' && !isLeader()) ui.tab = 'daily';
-    const strip = $('.days', app)?.scrollLeft;
+    if ((ui.tab === 'team' || ui.tab === 'week') && !isLeader()) ui.tab = 'daily';
     app.innerHTML = shell();
-    if (strip) $('.days', app)?.scrollTo(strip, 0); else { const d = $('.days', app), c = $('.wd[aria-current]', app); if (d && c) d.scrollLeft = c.offsetLeft - d.offsetLeft - d.clientWidth / 2 + c.clientWidth / 2; }
-    const ref = ui.tab === 'dashboard' ? ui.period + ui.periodRef : ui.tab === 'month' ? ui.cal.year * 100 + ui.cal.month + '' : ui.tab === 'daily' ? ui.date : '', view = `${ui.viewId}`;
+    const ref = ui.tab === 'dashboard' ? ui.period + ui.periodRef : ui.tab === 'month' ? ui.cal.year * 100 + ui.cal.month + '' : ui.tab === 'daily' || ui.tab === 'week' ? ui.date : '', view = `${ui.viewId}`;
     const mode: Mode = seen.tab !== ui.tab ? 'enter' : seen.ref !== ref || seen.view !== view ? 'slide' : 'same';
     play(app, before, mode, ref < seen.ref ? -1 : 1);
     seen = { tab: ui.tab, ref, view };
@@ -67,7 +65,7 @@ const openDetail = (iso: string) => popup(fmtLong(iso), () => dayDetail(iso), `<
 /** Alvo de uma ação: a linha da lista ou o popup da tarefa. */
 const target = (el: HTMLElement) => { const li = el.closest<HTMLElement>('[data-id]')!; return { li, id: li.dataset.id!, plan: 'plan' in li.dataset, dlg: li instanceof HTMLDialogElement ? li : null }; };
 const nextWork = (iso: string) => { let d = addDays(iso < todayISO() ? todayISO() : iso, iso < todayISO() ? 0 : 1); while (!isWorkday(d)) d = addDays(d, 1); return d; };
-const seeLate = () => { ui.carteira = ui.cat = ''; saveUI(); render(); A['pop-late'](app, ''); };
+const seeLate = () => { if (isLeader()) ui.viewId = null; ui.carteira = ui.cat = ''; saveUI(); render(); A['pop-late'](app, ''); };
 function moveCal(n: number) { const d = new Date(ui.cal.year, ui.cal.month + n, 1); ui.cal = { year: d.getFullYear(), month: d.getMonth() }; render(); }
 function movePeriod(n: number) {
   if (!n) ui.periodRef = todayISO();
@@ -87,7 +85,7 @@ function arrive(u: typeof data.users[string], changed = false) {
 
 /** Toda ação da tela passa por aqui: data-a="nome". */
 const A: Record<string, (el: HTMLElement, v: string) => void | Promise<void>> = {
-  tab: (_, v) => go(v as Tab), 'go-team': () => go('team'),
+  tab: (_, v) => go(v as Tab),
   fold: () => { ui.collapsed = !ui.collapsed; saveUI(); render(); },
   save: async () => {
     if (await flush()) toast(TESTE ? 'Versão de teste: tudo está gravado neste navegador.' : 'Tudo salvo na nuvem.');
@@ -103,14 +101,15 @@ const A: Record<string, (el: HTMLElement, v: string) => void | Promise<void>> = 
   'cal-1': () => moveCal(-1), cal1: () => moveCal(1), 'cal-today': () => { goTo(todayISO()); render(); },
   period: (_, v) => { ui.period = v as 'week' | 'month'; saveUI(); render(); }, 'per-1': () => movePeriod(-1), per0: () => movePeriod(0), per1: () => movePeriod(1),
   pf: (_, v) => { ui.plannedFilter = v as typeof ui.plannedFilter; saveUI(); render(); },
-  'see-late': seeLate, 'team-late': () => { ui.viewId = null; seeLate(); },
+  'see-late': seeLate,
   'pop-day': () => popup(fmtLong(ui.date), () => dayDetail(ui.date)),
   'pop-late': () => popup('Tarefas atrasadas', popLate, lateTasks().length > 1 ? '<button type="button" class="btn dark" data-a="all-today">Trazer todas para hoje</button>' : ''),
   'pop-plans': () => popup('Prazos em andamento', popPlans, '<button type="button" class="btn" data-a="go-plans">Ver todos os prazos</button>'),
   'pop-meta': () => popup('Meta operacional', popMeta, '', false), 'pop-cal': () => popup('Ir para uma data', miniCal, '', false), 'pop-table': () => popup('Números do período', popTable),
   'pop-person': (_, v) => popup(data.users[v]?.name || '', () => popPerson(v), `<button type="button" class="btn red" data-a="new-for" data-v="${esc(v)}">Nova tarefa</button><button type="button" class="btn" data-a="person" data-v="${esc(v)}">Abrir agenda</button>`),
   'go-plans': () => { openDlg()?.close(); go('planned'); }, 'dash-person': (_, v) => { ui.viewId = v; saveUI(); render(); scrollTo({ top: 0, behavior: 'smooth' }); },
-  'new-for': (_, v) => { openDlg()?.close(); ui.viewId = v; saveUI(); render(); taskForm({ date: ui.date }); },
+  'new-for': (_, v) => { openDlg()?.close(); taskForm({ date: ui.date, owner: v }); },
+  'new-cell': (el, v) => taskForm({ date: el.dataset.d!, owner: v }),
   'open-task': el => {
     const { id, plan } = target(el), c = taskCard(id, plan);
     if (c) modal({ title: c.title, body: c.body, foot: c.foot, id, plan });
@@ -119,7 +118,8 @@ const A: Record<string, (el: HTMLElement, v: string) => void | Promise<void>> = 
   'person-day': (el, v) => { ui.viewId = v; goTo(el.dataset.d!); go('daily'); },
   'open-detail': (_, v) => openDetail(v),
   'open-day': (_, v) => { ($('dialog[open]') as HTMLDialogElement | null)?.close(); goTo(v); go('daily'); },
-  new: () => taskForm({ date: ui.date }), 'new-plan': () => taskForm({ plan: true, date: todayISO() }),
+  // O que já foi escrito no campo rápido segue preenchido para o formulário.
+  new: () => { const q = ui.tab === 'daily' && ui.quick.trim() ? quickParse() : null; taskForm({ date: q?.date || ui.date, draft: q || undefined }); }, 'new-plan': () => taskForm({ plan: true, date: todayISO() }),
   'new-on': (_, v) => { const d = $('dialog[open]') as HTMLDialogElement | null; d?.close(); taskForm({ date: v, onDone: d ? () => openDetail(v) : undefined }); },
   'edit-plan': (_, v) => taskForm({ id: v, plan: true }),
   edit: el => { const { id, plan, dlg } = target(el); dlg?.close(); taskForm({ id, plan }); },
@@ -275,8 +275,9 @@ function doLogin() {
 /* Virada do dia com a aba aberta: quem estava em "hoje" continua em hoje. */
 let day = todayISO();
 const newDay = () => { const h = todayISO(); if (h !== day) { if (ui.date === day) goTo(h); if (ui.periodRef === day) ui.periodRef = h; day = h; render(); } };
-setInterval(newDay, 60000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) newDay(); });
+// A cada minuto a tela Dia reavalia a tarefa atual de cada pessoa.
+setInterval(() => { newDay(); if (me() && ui.tab === 'daily' && ui.date === day && !openDlg() && !document.hidden) render(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { newDay(); if (me() && ui.tab === 'daily' && !openDlg()) render(); } });
 window.addEventListener('beforeunload', e => { if (sync.dirty) e.preventDefault(); });
 
 let t0: string | null = null;

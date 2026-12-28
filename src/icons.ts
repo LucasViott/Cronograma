@@ -6,6 +6,8 @@ import reduzido from './marca/QT_reduzido_cor.svg?raw';
 const P: Record<string, string> = {
   day: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 11h16M9 16l2 2 4-4"/>',
   month: '<rect x="4" y="5" width="16" height="16" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M9 10v11M15 10v11M4 15.500h16"/>',
+  week: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 5v14M15 5v14"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.500-4.500"/>',
   planned: '<path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/>',
   dashboard: '<path d="M5 20v-7M12 20V4M19 20v-11"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-5.5 6-5.500s6 2 6 5.500M16 4.800a3.5 3.5 0 0 1 0 6.400M18 15c2 .8 3 2.6 3 5"/>',

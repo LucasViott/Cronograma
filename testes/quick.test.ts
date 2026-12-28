@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseQuick } from '../src/quick';
-import { durationMin, makeISO, mondayOf } from '../src/utils';
+import { durationMin, makeISO, weekStart } from '../src/utils';
 
 const users = [{ id: 'b', name: 'Bruno Lima' }, { id: 'e', name: 'Édson Reis' }] as any;
 const q = (s: string) => parseQuick(s, { date: '2026-12-28', today: '2026-12-28', ownerId: 'eu', carteiras: ['GM', 'GM Fleet', 'C6 Bank', 'Safra'], users }); // segunda-feira
@@ -31,7 +31,8 @@ test('carteira só como palavra inteira', () => {
 });
 test('acentos no nome', () => assert.equal(q('Feedback @edson').ownerId, 'e'));
 test('utilitários', () => {
+  assert.equal(weekStart('2027-01-03'), '2027-01-03');
   assert.equal(durationMin({ start: '10:00', end: '09:00' }), 0);
   assert.equal(makeISO(2026, 2, 31), null);
-  assert.equal(mondayOf('2027-01-03'), '2026-12-28');
+  assert.equal(weekStart('2027-01-02'), '2026-12-27');
 });
