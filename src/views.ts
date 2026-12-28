@@ -96,7 +96,7 @@ export function taskCard(id: string, plan: boolean): { title: string; body: stri
 }
 
 export function quickChips(): string {
-  if (!ui.quick.trim()) return `<span class="mut">Exemplo: Reunião com a GM amanhã das 14h às 15h !alta${isLeader() ? ' @bruno' : ''}</span>`;
+  if (!ui.quick.trim()) return '';
   const q = quickParse();
   return [
     ['day', fmtShort(q.date)], ['hora-operacional', q.start ? q.start + (q.end ? ` às ${q.end}` : '') : 'Sem hora'], [q.cat, catOf(q.cat).label],
@@ -161,7 +161,7 @@ function daily(): string {
   return `${head(title, `${mine ? fmtLong(iso) : iso === h ? 'Hoje' : iso < h ? 'Dia passado' : 'Dia futuro'}.${mine ? '' : ` ${scope()}.`}${hol && list.length ? ` Feriado: ${esc(hol)}.` : ''}`)}
   ${stats}
   <div class="week">${ibtn('week-1', 'left', 'Semana anterior')}<div class="days move">${strip}</div>${ibtn('week1', 'right', 'Próxima semana')}${ibtn('pop-cal', 'month', 'Escolher no calendário', 'id="cal" aria-haspopup="dialog"')}${iso !== h ? '<button type="button" class="btn sm" data-a="today">Hoje</button>' : ''}</div>
-  <form class="quick" id="quick-form"><label for="quick" class="vh">Adicionar tarefa rápida</label>${icon('plus')}<input id="quick" autocomplete="off" maxlength="160" placeholder="O que precisa ser feito?" value="${esc(ui.quick)}"><span class="qb"><button type="button" class="btn sm" id="novo" data-a="new" title="Abre o formulário com o que já foi escrito">Mais campos</button><button class="btn sm red" id="quick-go">Adicionar</button></span><div class="qh"><div class="chips" id="chips">${quickChips()}</div></div></form>
+  <form class="quick" id="quick-form"><label for="quick" class="vh">Adicionar tarefa rápida</label>${icon('plus')}<input id="quick" autocomplete="off" maxlength="160" placeholder="O que precisa ser feito? Exemplo: Reunião com a GM amanhã das 14h às 15h" value="${esc(ui.quick)}"><span class="qb"><button type="button" class="btn sm" id="novo" data-a="new" title="Abre o formulário com o que já foi escrito">Mais campos</button><button class="btn sm red" id="quick-go">Adicionar</button></span><div class="qh"><div class="chips" id="chips">${quickChips()}</div></div></form>
   <div class="agenda move">${agenda}</div>`;
 }
 

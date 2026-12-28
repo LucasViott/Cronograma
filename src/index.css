@@ -110,7 +110,7 @@ select { appearance: none; background: var(--bg) url("data:image/svg+xml,%3Csvg 
 .quick { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 0 12px; padding: 8px 10px 8px 18px; border: 1px solid var(--rim); border-radius: 18px; background: var(--card); box-shadow: var(--lift); }
 .quick:focus-within { border-color: var(--ink); } .quick > .i { color: var(--late); }
 .quick input { border: 0; background: none; outline: 0; min-height: 42px; font-size: 16px; font-weight: 600; width: 100%; } .quick input::placeholder { color: var(--mut); font-weight: 500; opacity: 1; }
-.qb { display: flex; gap: 8px; } .qh { grid-column: 2 / -1; display: grid; grid-template-rows: 0fr; } .chips { overflow: hidden; display: flex; flex-wrap: wrap; gap: 6px; } .quick:focus-within .qh, .quick:has(input:not(:placeholder-shown)) .qh { grid-template-rows: 1fr; } .chips > * { margin-bottom: 6px; } .chips .mut { font-size: 13px; }
+.qb { display: flex; gap: 8px; } .qh { grid-column: 2 / -1; display: grid; grid-template-rows: 0fr; } .chips { overflow: hidden; display: flex; flex-wrap: wrap; gap: 6px; } .quick:has(input:not(:placeholder-shown)) .qh { grid-template-rows: 1fr; } .chips > * { margin-bottom: 6px; } .chips .mut { font-size: 13px; }
 .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 10px; background: var(--soft2); font-size: 13px; font-weight: 600; }
 
 /* Tarefas */

@@ -45,7 +45,14 @@ function render() {
   const f = id && document.getElementById(id) as HTMLInputElement | null;
   if (f) { f.focus({ preventScroll: true }); try { if (sel) f.setSelectionRange(sel[0], sel[1]); } catch { /* idem */ } }
 }
-setOnChange(render);
+/* Redesenhar entre o apertar e o soltar do mouse trocaria o botão sob o cursor e o clique se perderia. */
+let pressed = false, waiting = false;
+const redraw = () => { if (pressed) waiting = true; else render(); };
+const release = () => { pressed = false; setTimeout(() => { if (waiting && !pressed) { waiting = false; render(); } }); };
+addEventListener('pointerdown', () => { pressed = true; }, true);
+for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, release, true);
+addEventListener('blur', release); // só a janela: o clique também tira o foco dos campos
+setOnChange(redraw);
 
 function go(tab: Tab) {
   ui.tab = tab; ui.bell = ui.filt = false;
@@ -275,7 +282,7 @@ function doLogin() {
 let day = todayISO();
 const newDay = () => { const h = todayISO(); if (h !== day) { if (ui.date === day) goTo(h); if (ui.periodRef === day) ui.periodRef = h; day = h; render(); } };
 // A cada minuto a tela Dia reavalia a tarefa atual de cada pessoa.
-setInterval(() => { newDay(); if (me() && ui.tab === 'daily' && ui.date === day && !openDlg() && !document.hidden) render(); }, 60000);
+setInterval(() => { newDay(); if (me() && ui.tab === 'daily' && ui.date === day && !openDlg() && !document.hidden) redraw(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { newDay(); if (me() && ui.tab === 'daily' && !openDlg()) render(); } });
 window.addEventListener('beforeunload', e => { if (sync.dirty) e.preventDefault(); });
 

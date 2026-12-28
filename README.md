@@ -34,7 +34,7 @@ A chave única é `AMBIENTE`, em `src/config.ts`.
 ## Antes de ativar em produção
 
 1. Exportar uma cópia do documento `cronoplano/data` pelo console do Firebase.
-2. Testar a sincronização com um projeto Firebase separado: ela só foi coberta por testes unitários da mesclagem.
+2. Conferir as regras de acesso do Firestore no console. A sincronização foi ensaiada no emulador, com dados no formato da versão anterior, mas não no banco real.
 3. Trocar `AMBIENTE` para `producao` e publicar.
 4. Pedir que todos recarreguem a página. Uma aba antiga aberta ainda grava pelo código anterior.
 
