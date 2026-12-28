@@ -10,7 +10,7 @@ const hoje = new Date();
 export const ui: UIState = {
   tab: 'daily', date: todayISO(), cal: { year: hoje.getFullYear(), month: hoje.getMonth() },
   userId: null, viewId: null, plannedFilter: 'all', carteira: '', cat: '',
-  period: 'week', periodRef: todayISO(), quick: '', allLate: false, bell: false, collapsed: false
+  period: 'week', periodRef: todayISO(), quick: '', filt: false, showDone: false, bell: false, collapsed: false
 };
 
 export const sync = { status: (TESTE ? 'local' : 'saving') as SyncStatus, dirty: false, ready: TESTE, bytes: 0 };
@@ -48,7 +48,7 @@ export const findPlanned = (id: string) => data.planned.find(t => t.id === id) |
 /* ---------- Persistência ---------- */
 function persist() {
   try {
-    const { quick, bell, ...keep } = ui;
+    const { quick, bell, filt, showDone, ...keep } = ui;
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...data, ui: keep }));
   } catch (e) { console.warn('Não foi possível gravar neste navegador:', e); }
 }
@@ -264,7 +264,7 @@ export function goTo(iso: string) {
   ui.cal = { year: +iso.slice(0, 4), month: +iso.slice(5, 7) - 1 };
 }
 export function enter(u: UserProfile) {
-  Object.assign(ui, { userId: u.id, viewId: null, tab: 'daily', carteira: '', cat: '', plannedFilter: 'all', quick: '', allLate: false, bell: false, period: 'week', periodRef: todayISO() });
+  Object.assign(ui, { userId: u.id, viewId: null, tab: 'daily', carteira: '', cat: '', plannedFilter: 'all', quick: '', filt: false, showDone: false, bell: false, period: 'week', periodRef: todayISO() });
   goTo(todayISO());
 }
 /** Meta de 2h: Hora operacional + Acompanhamento. */

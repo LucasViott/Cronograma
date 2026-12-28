@@ -71,7 +71,8 @@ export interface UIState {
   period: 'week' | 'month';
   periodRef: string;
   quick: string;
-  allLate: boolean;
+  filt: boolean;
+  showDone: boolean;
   bell: boolean;
   collapsed: boolean;
 }

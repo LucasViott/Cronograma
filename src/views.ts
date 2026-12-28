@@ -2,16 +2,16 @@ import { TESTE } from './config';
 import { CATEGORIES, HORA_OPERACIONAL_MIN, holidayNameOf } from './constants';
 import { avatar, addDays, byTime, cap, catOf, dateOf, daysBetween, durationMin, esc, firstName, fmtBR, fmtDM, fmtDur, fmtLong, fmtMonth, fmtShort, fmtStamp, isoOf, mondayOf, plural, taskStatus, todayISO } from './utils';
 import { balao, crono, icon, logo, logoEscuro, logoMini } from './icons';
+import { bar, columns, donut, ranks, ring, trend, type Slice } from './charts';
 import { parseQuick } from './quick';
-import { allTasks, data, horaOp, isLeader, isTeamView, lateTasks, me, sync, tasksOn, ui, userName, users, viewed, visible } from './store';
+import { allTasks, data, findPlanned, findTask, horaOp, isLeader, isTeamView, lateTasks, me, sync, tasksOn, ui, userName, users, viewed, visible } from './store';
 import type { PlannedTaskItem, TaskItem, UserProfile } from './types';
 
 const DIAS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 const ibtn = (a: string, ic: string, label: string, extra = '') => `<button type="button" class="ib" data-a="${a}" aria-label="${esc(label)}" title="${esc(label)}" ${extra}>${icon(ic, 18)}</button>`;
-const bar = (pct: number, label: string) => `<span class="bar" role="img" aria-label="${esc(label)}"><i style="width:${Math.min(100, Math.round(pct))}%"></i></span>`;
 const pct = (a: number, b: number) => b ? Math.round(a / b * 100) : 0;
 export const isWorkday = (iso: string) => { const d = dateOf(iso).getDay(); return d > 0 && d < 6 && !holidayNameOf(iso); };
-const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
+export const greet = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
 
 /* ================= Estrutura ================= */
 const NAV: [string, string, string][] = [['daily', 'day', 'Dia'], ['month', 'month', 'Mês'], ['planned', 'planned', 'Prazos'], ['dashboard', 'dashboard', 'Painel'], ['team', 'team', 'Equipe'], ['settings', 'settings', 'Ajustes']];
@@ -25,19 +25,18 @@ export function shell(): string {
   const unread = data.notifications.filter(n => n.userId === u.id && !n.seen).length;
   const nl = planLate();
   const nav = NAV.filter(([k]) => k !== 'team' || isLeader()).map(([k, ic, l]) =>
-    `<button type="button" id="nav-${k}" class="nav nav-${k}" data-a="tab" data-v="${k}" ${ui.tab === k ? 'aria-current="page"' : ''} title="${l}">${icon(ic)}<span>${l}</span>${k === 'planned' && nl ? `<b class="n" title="${plural(nl, 'prazo vencido', 'prazos vencidos')}">${nl}</b>` : ''}</button>`).join('');
+    `<button type="button" id="nav-${k}" class="nav nav-${k}" data-a="tab" data-v="${k}" ${ui.tab === k ? 'aria-current="page"' : ''} title="${l}">${ui.tab === k ? '<i class="pill"></i>' : ''}${icon(ic)}<span>${l}</span>${k === 'planned' && nl ? `<b class="n" title="${plural(nl, 'prazo vencido', 'prazos vencidos')}">${nl}</b>` : ''}</button>`).join('');
   const view = ({ daily, month, planned, dashboard, team, settings } as Record<string, () => string>)[ui.tab]();
-  return `${TESTE ? `<div class="teste"><span><b>Versão de teste.</b> Pessoas e tarefas fictícias, gravadas só neste navegador.</span><button type="button" data-a="reset">Recomeçar dados</button></div>` : ''}
-  <div class="shell ${ui.collapsed ? 'mini' : ''}">
+  return `<div class="shell ${ui.collapsed ? 'mini' : ''}">
     <aside class="side">
-      <div class="brand">${crono(36)}<span>Cronoplano</span></div>
+      <div class="brand">${crono(38)}<span>Cronoplano<small>Planejamento da equipe</small></span><button type="button" class="ib fold" id="fold" data-a="fold" aria-expanded="${!ui.collapsed}" aria-label="${ui.collapsed ? 'Expandir menu' : 'Recolher menu'}" title="${ui.collapsed ? 'Expandir menu' : 'Recolher menu'}">${icon('left', 16)}</button></div>
       <nav aria-label="Principal">${nav}</nav>
-      <button type="button" class="nav fold" id="fold" data-a="fold" aria-expanded="${!ui.collapsed}" title="${ui.collapsed ? 'Expandir menu' : 'Recolher menu'}">${icon('side')}<span>Recolher menu</span></button>
       <div class="sig">${ui.collapsed ? logoMini : logo()}</div>
     </aside>
     <div class="body">
       <header class="top">
-        <div class="brand only-m">${crono(30)}<span>Cronoplano</span></div>
+        <div class="brand only-m">${crono(32)}<span>Cronoplano</span></div>
+        ${TESTE ? `<span class="teste" title="Pessoas e tarefas fictícias, gravadas só neste navegador"><span><i>Versão de </i>teste</span><button type="button" data-a="reset">Recomeçar dados</button></span>` : ''}
         <button type="button" id="sync" class="sync ${sync.status}" data-a="save" title="O salvamento é automático. Clique para salvar agora.">${icon(st[0], 18)}<span aria-live="polite">${st[1]}</span></button>
         <button type="button" id="bell" class="ib bell" data-a="bell" aria-expanded="${ui.bell}" aria-label="Avisos${unread ? `, ${plural(unread, 'novo')}` : ''}">${icon('bell')}${unread ? `<b class="n">${unread > 9 ? '9+' : unread}</b>` : ''}</button>
         <button type="button" id="perfil" class="me" data-a="profile" aria-label="Abrir meu perfil">${avatar(u)}<span><b>${esc(firstName(u.name))}</b><small>${u.role === 'leader' ? 'Líder' : 'Membro'}</small></span></button>
@@ -63,15 +62,14 @@ function bell(u: UserProfile): string {
 
 const opt = (v: string, l: string, sel: string) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(l)}</option>`;
 function filters(): string {
-  const on = ui.carteira || ui.cat;
-  return `<div class="filters">
-    ${isLeader() ? `<label class="sel ${ui.viewId ? 'on' : ''}"><span class="vh">Ver agenda de</span><select id="f-user" data-c="user">${opt('', 'Toda a equipe', ui.viewId || '')}${users().map(u => opt(u.id, u.name, ui.viewId || '')).join('')}</select></label>` : ''}
-    <label class="sel ${ui.carteira ? 'on' : ''}"><span class="vh">Carteira</span><select id="f-car" data-c="carteira">${opt('', 'Todas as carteiras', ui.carteira)}${[...new Set([...data.carteiras, ...(ui.carteira ? [ui.carteira] : [])])].map(c => opt(c, c, ui.carteira)).join('')}</select></label>
-    <label class="sel ${ui.cat ? 'on' : ''}"><span class="vh">Categoria</span><select id="f-cat" data-c="cat">${opt('', 'Todas as categorias', ui.cat)}${Object.entries(CATEGORIES).map(([k, c]) => opt(k, c.label, ui.cat)).join('')}</select></label>
-    ${on ? '<button type="button" class="lk" data-a="clear">Limpar filtros</button>' : ''}
-  </div>`;
+  const n = +!!ui.carteira + +!!ui.cat;
+  return `${isLeader() ? `<label class="sel ${ui.viewId ? 'on' : ''}"><span class="vh">Ver agenda de</span><select id="f-user" data-c="user">${opt('', 'Toda a equipe', ui.viewId || '')}${users().map(u => opt(u.id, u.name, ui.viewId || '')).join('')}</select></label>` : ''}
+  <span class="fw"><button type="button" class="btn ${n ? 'on' : ''}" id="filt" data-a="filt" aria-expanded="${ui.filt}">${icon('filter', 18)}<span>Filtros</span>${n ? `<b class="n">${n}</b>` : ''}</button>${ui.filt ? `<div class="pop fp" role="dialog" aria-label="Filtros">
+    <label class="f"><span>Carteira</span><select id="f-car" data-c="carteira">${opt('', 'Todas as carteiras', ui.carteira)}${[...new Set([...data.carteiras, ...(ui.carteira ? [ui.carteira] : [])])].map(c => opt(c, c, ui.carteira)).join('')}</select></label>
+    <label class="f"><span>Categoria</span><select id="f-cat" data-c="cat">${opt('', 'Todas as categorias', ui.cat)}${Object.entries(CATEGORIES).map(([k, c]) => opt(k, c.label, ui.cat)).join('')}</select></label>
+    ${n ? '<button type="button" class="btn sm" data-a="clear">Limpar filtros</button>' : ''}</div>` : ''}</span>`;
 }
-const head = (title: string, sub: string, right = '', withFilters = true) => `<div class="head"><div><h1>${esc(title)}</h1><p class="mut">${sub}</p></div>${right ? `<div class="acts">${right}</div>` : ''}</div>${withFilters ? filters() : ''}`;
+const head = (title: string, sub: string, right = '', withFilters = true) => `<div class="head"><div><h1>${esc(title)}</h1><p class="mut">${sub}${withFilters && (ui.carteira || ui.cat) ? ` Filtro: ${esc([ui.carteira, ui.cat && catOf(ui.cat).label].filter(Boolean).join(', '))}.` : ''}</p></div><div class="acts">${withFilters ? filters() : ''}${right}</div></div>`;
 const scope = () => isTeamView() ? 'Toda a equipe' : viewed()?.id === ui.userId ? 'Sua agenda' : `Agenda de ${esc(viewed()?.name)}`;
 const empty = (t: string, d: string, btn = '') => `<div class="empty"><b>${t}</b><p>${d}</p>${btn}</div>`;
 
@@ -79,14 +77,23 @@ const empty = (t: string, d: string, btn = '') => `<div class="empty"><b>${t}</b
 function meta(t: TaskItem, who: boolean): string {
   return `${who ? `<span class="who">${esc(firstName(userName(t.ownerId)))}</span>` : ''}<span class="cat">${icon(t.cat, 15)}${esc(catOf(t.cat).short)}</span>${t.carteira ? `<span>${esc(t.carteira)}</span>` : ''}${t.prio === 'alta' ? `<span class="hi">${icon('high', 14)}Alta</span>` : ''}`;
 }
-function row(t: TaskItem, iso: string, o: { who?: boolean; late?: boolean } = {}): string {
+function row(t: TaskItem, iso: string, o: { who?: boolean; late?: boolean; next?: boolean } = {}): string {
   const st = taskStatus(t, iso), id = esc(t.id);
-  return `<li class="task ${st}" data-id="${id}">
+  return `<li class="task ${st} ${o.next ? 'next' : ''}" data-id="${id}" data-k="${id}">
     <button type="button" id="ck-${id}" class="ck" role="checkbox" aria-checked="${t.done}" data-a="toggle" aria-label="Concluir: ${esc(t.title)}"><i>${icon('check', 15)}</i></button>
-    <span class="tm">${o.late ? `<b>${esc(fmtShort(iso))}</b>` : t.start ? `<b>${esc(t.start)}</b>${t.end ? `<small>${esc(t.end)}</small>` : ''}` : '<small>Sem hora</small>'}</span>
-    <button type="button" id="ed-${id}" class="tt" data-a="edit"><b>${esc(t.title)}</b><span class="mt">${meta(t, !!o.who)}</span>${t.notes ? `<span class="nt">${esc(t.notes)}</span>` : ''}</button>
-    <span class="ra">${o.late ? `<button type="button" class="btn sm" data-a="to-today">Trazer para hoje</button>` : `${st === 'late' ? '<span class="tag late">Atrasada</span>' : ''}${t.done ? '' : ibtn('postpone', 'next', 'Adiar para o próximo dia útil')}${ibtn('del', 'trash', 'Excluir')}`}</span>
+    <button type="button" id="ed-${id}" class="tt" data-a="open-task" aria-haspopup="dialog"><span class="tm">${o.late ? esc(fmtShort(iso)) : t.start ? esc(t.start) : 'Livre'}</span><span class="tx"><b>${esc(t.title)}</b><span class="mt">${meta(t, !!o.who)}</span></span></button>
+    <span class="ra">${o.late ? `<button type="button" class="btn sm" data-a="to-today">Trazer para hoje</button>` : `${o.next ? '<span class="tag soon">A seguir</span>' : st === 'late' ? '<span class="tag late">Atrasada</span>' : ''}<span class="hv">${ibtn('edit', 'edit', 'Editar')}${t.done ? '' : ibtn('postpone', 'next', 'Adiar para o próximo dia útil')}</span>`}</span>
   </li>`;
+}
+/** Detalhe que abre no clique. As observações e as ações saem da lista e moram aqui. */
+export function taskCard(id: string, plan: boolean): { title: string; body: string; foot: string } | null {
+  const p = plan ? findPlanned(id) : null, f = plan ? null : findTask(id), t = p || f?.t;
+  if (!t) return null;
+  const iso = f?.iso || p!.endDate || p!.date, st = taskStatus(t, iso);
+  const li = (ic: string, l: string, v: string) => `<li>${icon(ic)}<span><small>${l}</small>${v}</span></li>`;
+  const when = p ? `${fmtBR(p.date)}${p.endDate && p.endDate !== p.date ? ` a ${fmtBR(p.endDate)}` : ''}` : fmtLong(iso);
+  return { title: t.title, body: `<span class="st ${st}">${st === 'done' ? 'Concluída' : p ? due(p) : st === 'late' ? 'Atrasada' : iso === todayISO() ? 'Para hoje' : 'Pendente'}</span><ul class="det">${li('day', p ? 'Período' : 'Quando', when)}${t.start ? li('hora-operacional', 'Horário', `${t.start}${t.end ? ` às ${t.end} (${fmtDur(durationMin(t))})` : ''}`) : ''}${li(t.cat, 'Categoria', esc(catOf(t.cat).label))}${li('tag', 'Carteira', esc(t.carteira || 'Sem carteira'))}${li('high', 'Prioridade', { alta: 'Alta', media: 'Média', baixa: 'Baixa' }[t.prio])}${isLeader() ? li('user', 'Responsável', esc(userName(t.ownerId))) : ''}</ul>${t.notes ? `<p class="obs">${esc(t.notes)}</p>` : ''}`,
+    foot: `${ibtn('del', 'trash', 'Excluir')}<span class="sp"></span>${!p && !t.done ? (iso < todayISO() ? '<button type="button" class="btn" data-a="to-today">Trazer para hoje</button>' : '<button type="button" class="btn" data-a="postpone">Adiar</button>') : ''}<button type="button" class="btn" data-a="edit">Editar</button><button type="button" class="btn red" data-a="toggle">${t.done ? 'Reabrir' : 'Concluir'}</button>` };
 }
 
 export function quickChips(): string {
@@ -99,63 +106,67 @@ export function quickChips(): string {
 }
 export const quickParse = () => parseQuick(ui.quick, { date: ui.date, today: todayISO(), ownerId: viewed()?.id || ui.userId!, carteiras: data.carteiras, users: isLeader() ? users() : [] });
 
+const openPlans = (iso: string) => data.planned.filter(t => visible(t) && !t.done && t.date <= iso && ((t.endDate || t.date) >= iso || iso === todayISO())).sort((a, b) => (a.endDate || a.date).localeCompare(b.endDate || b.date));
+const stat = (a: string, cls: string, pic: string, big: string, label: string) => `<button type="button" id="st-${a}" class="stat ${cls}" data-a="${a}" aria-haspopup="dialog">${pic}<span><b>${big}</b><small>${label}</small></span></button>`;
+
 function daily(): string {
-  const iso = ui.date, h = todayISO(), team = isTeamView(), list = tasksOn(iso).sort(byTime), v = viewed();
-  const done = list.filter(t => t.done).length, late = iso === h ? lateTasks() : [];
-  const mon = mondayOf(iso);
+  const iso = ui.date, h = todayISO(), isTeam = isTeamView(), list = tasksOn(iso).sort(byTime), v = viewed();
+  const done = list.filter(t => t.done), open = list.filter(t => !t.done), late = lateTasks();
+  const mon = mondayOf(iso), hol = holidayNameOf(iso), plans = openPlans(iso), planL = plans.filter(t => planStatus(t) === 'late').length;
   const strip = DIAS.map((d, i) => {
     const day = addDays(mon, i), ts = tasksOn(day), dn = ts.filter(t => t.done).length;
-    return `<button type="button" id="d-${day}" class="wd ${day === h ? 'hoje' : ''}" data-a="day" data-v="${day}" ${day === iso ? 'aria-current="date"' : ''} aria-label="${esc(fmtLong(day))}, ${ts.length ? `${dn} de ${plural(ts.length, 'tarefa')} concluídas` : 'sem tarefas'}"><small>${day === h ? 'hoje' : d}</small><b>${+day.slice(8)}</b><span>${ts.length ? `${dn}/${ts.length}` : '–'}</span></button>`;
+    return `<button type="button" id="d-${day}" class="wd ${day === h ? 'hoje' : ''}" data-a="day" data-v="${day}" ${day === iso ? 'aria-current="date"' : ''} aria-label="${esc(fmtLong(day))}, ${ts.length ? `${dn} de ${plural(ts.length, 'tarefa')} concluídas` : 'sem tarefas'}"><small>${day === h ? 'hoje' : d}</small><b>${+day.slice(8)}</b>${ts.length ? bar(pct(dn, ts.length), `${dn} de ${ts.length}`, 'wd' + day) : '<span class="bar no"></span>'}</button>`;
   }).join('');
-  const hol = holidayNameOf(iso);
+
+  // Meta: a da pessoa em horas; a da equipe em quantas pessoas chegaram às 2h.
+  const mem = users().filter(u => u.role !== 'leader'), okM = mem.filter(u => horaOp(u.id, iso, durationMin).total >= HORA_OPERACIONAL_MIN).length, ho = v ? horaOp(v.id, iso, durationMin).total : 0;
+  const stats = `<div class="stats">
+    ${stat('pop-day', '', ring(pct(done.length, list.length), 'r-day', `${pct(done.length, list.length)}% concluído`, `${pct(done.length, list.length)}%`), `${done.length} de ${list.length}`, list.length === 1 ? 'tarefa concluída' : 'tarefas concluídas')}
+    ${isTeam || v?.role !== 'leader' ? stat('pop-meta', '', ring(isTeam ? pct(okM, mem.length) : ho / HORA_OPERACIONAL_MIN * 100, 'r-meta', 'Meta operacional', icon('hora-operacional', 22)), isTeam ? `${okM} de ${mem.length}` : `${fmtDur(ho)} de 2h`, isTeam ? 'pessoas na meta operacional' : 'meta operacional') : ''}
+    ${stat('pop-late', late.length ? 'hot' : '', `<span class="disc">${icon(late.length ? 'late' : 'check', 26)}</span>`, late.length ? String(late.length) : 'Em dia', late.length ? (late.length === 1 ? 'tarefa atrasada' : 'tarefas atrasadas') : 'nenhuma tarefa atrasada')}
+    ${stat('pop-plans', '', `<span class="disc">${icon('planned', 26)}</span>`, plans.length ? plural(plans.length, 'prazo') : 'Sem prazos', planL ? `<em class="late">${plural(planL, 'vencido')}</em>` : plans.length ? due(plans[0]).toLowerCase() : 'nada em andamento')}
+  </div>`;
 
   let agenda: string;
-  if (!list.length) agenda = empty(hol ? `Feriado: ${esc(hol)}` : 'Nenhuma tarefa neste dia', ui.carteira || ui.cat ? 'Há filtros ativos. Limpe para ver a agenda completa.' : 'Escreva a primeira no campo acima ou abra o formulário.', `<button type="button" class="btn" data-a="new">${icon('plus', 18)}Nova tarefa</button>`);
-  else if (team) agenda = users().filter(u => list.some(t => t.ownerId === u.id)).map(u => {
-    const ts = list.filter(t => t.ownerId === u.id), ho = horaOp(u.id, iso, durationMin).total;
-    return `<section class="grp"><button type="button" class="gh" data-a="person" data-v="${esc(u.id)}" title="Abrir a agenda de ${esc(u.name)}">${avatar(u)}<b>${esc(u.name)}</b><span class="mut">${ts.filter(t => t.done).length} de ${ts.length} concluídas${u.role === 'leader' ? '' : ` · Operacional ${fmtDur(ho)} de 2h`}</span>${icon('right', 16)}</button><ul class="tasks">${ts.map(t => row(t, iso)).join('')}</ul></section>`;
-  }).join('');
-  else agenda = `<ul class="tasks">${list.map(t => row(t, iso)).join('')}</ul>`;
-
-  const plans = data.planned.filter(t => visible(t) && !t.done && t.date <= iso && ((t.endDate || t.date) >= iso || iso === h)).sort((a, b) => (a.endDate || a.date).localeCompare(b.endDate || b.date));
-  const mins = list.reduce((a, t) => a + durationMin(t), 0);
-  const showLate = ui.allLate ? late : late.slice(0, 3);
+  if (isTeam) agenda = `<div class="crew">${users().map(u => [u, list.filter(t => t.ownerId === u.id)] as const).filter(([u, a]) => a.length || (u.role !== 'leader' && !ui.carteira && !ui.cat)).map(([u, a]) => {
+    const dn = a.filter(t => t.done).length, nx = a.find(t => !t.done);
+    return `<button type="button" class="grp" id="g-${esc(u.id)}" data-k="g-${esc(u.id)}" data-a="pop-person" data-v="${esc(u.id)}" aria-haspopup="dialog"><span class="gt">${avatar(u, 'lg')}<span><b>${esc(u.name)}</b><small>${a.length ? `${dn} de ${a.length} concluídas` : 'Sem tarefas neste dia'}</small></span>${ring(pct(dn, a.length), 'g' + u.id, `${pct(dn, a.length)}%`, `${pct(dn, a.length)}%`, 48)}</span><span class="gn">${nx ? `<small>A seguir${nx.start ? `, ${esc(nx.start)}` : ''}</small><span>${esc(nx.title)}</span>` : a.length ? '<small>Dia concluído</small><span>Nada pendente</span>' : '<small>Agenda livre</small><span>Toque para incluir</span>'}</span></button>`;
+  }).join('') || empty('Nenhuma tarefa neste dia', 'Há filtros ativos. Limpe para ver a agenda completa.')}</div>`;
+  else if (!list.length) agenda = empty(hol ? `Feriado: ${esc(hol)}` : 'Nenhuma tarefa neste dia', ui.carteira || ui.cat ? 'Há filtros ativos. Limpe para ver a agenda completa.' : 'Escreva a primeira no campo acima.', '');
+  else {
+    const part = (t: TaskItem) => !t.start ? 'Sem horário' : t.start < '12:00' ? 'Manhã' : t.start < '18:00' ? 'Tarde' : 'Noite';
+    const show = !open.length || ui.showDone, next = iso === h ? open.find(t => t.start) || open[0] : undefined;
+    agenda = `${['Manhã', 'Tarde', 'Noite', 'Sem horário'].map(p => [p, open.filter(t => part(t) === p)] as const).filter(x => x[1].length).map(([p, a]) => `<section class="part"><h2>${p}</h2><ul class="tasks">${a.map(t => row(t, iso, { next: t === next })).join('')}</ul></section>`).join('')}
+    ${done.length ? `<section class="part fin"><button type="button" class="dt" id="show-done" data-a="show-done" aria-expanded="${show}">${icon('down', 16)}${plural(done.length, 'concluída')}</button>${show ? `<ul class="tasks">${done.map(t => row(t, iso)).join('')}</ul>` : ''}</section>` : ''}`;
+  }
   const mine = iso === h && v?.id === ui.userId, title = mine ? `${greet()}, ${firstName(me()!.name)}` : fmtLong(iso);
-
-  return `${head(title, `${mine ? `Hoje, ${fmtLong(iso).toLowerCase()}` : iso === h ? 'Hoje' : iso < h ? 'Dia passado' : 'Dia futuro'}. ${scope()}.${hol && list.length ? ` Feriado: ${esc(hol)}.` : ''}`, `<button type="button" class="btn red" id="novo" data-a="new">${icon('plus', 18)}<span>Nova tarefa</span></button>`)}
-  <div class="week">${ibtn('week-1', 'left', 'Semana anterior')}<div class="days">${strip}</div>${ibtn('week1', 'right', 'Próxima semana')}${iso !== h ? '<button type="button" class="btn sm" data-a="today">Ir para hoje</button>' : ''}</div>
-  <div class="cols">
-    <div>
-      <form class="quick" id="quick-form"><label for="quick" class="vh">Adicionar tarefa rápida</label>${icon('plus')}<input id="quick" autocomplete="off" maxlength="160" placeholder="O que precisa ser feito?" value="${esc(ui.quick)}"><button class="btn sm" id="quick-go">Adicionar</button><div class="chips" id="chips">${quickChips()}</div></form>
-      ${late.length ? `<section class="card atraso"><div class="sh"><h2>${icon('late')}${plural(late.length, 'tarefa atrasada', 'tarefas atrasadas')}</h2>${v && late.length > 1 ? '<button type="button" class="lk" data-a="all-today">Trazer todas para hoje</button>' : ''}</div><ul class="tasks">${showLate.map(({ iso: i, t }) => row(t, i, { late: true, who: team })).join('')}</ul>${late.length > 3 ? `<button type="button" class="lk more" data-a="all-late">${ui.allLate ? 'Mostrar menos' : `Ver mais ${late.length - 3}`}</button>` : ''}</section>` : ''}
-      <section><div class="sh"><h2>Agenda do dia</h2><span class="mut">${list.length ? `${plural(list.length, 'tarefa')}${mins ? `, ${fmtDur(mins)}` : ''}` : ''}</span></div>${agenda}</section>
-    </div>
-    <aside class="rail">
-      <section class="card"><h2>Andamento</h2><p class="big">${done}<small> de ${plural(list.length, 'concluída')}</small></p>${bar(pct(done, list.length), `${pct(done, list.length)}% concluído`)}${team ? teamHo(iso) : v && v.role !== 'leader' ? hoBox(v, iso) : ''}</section>
-      <section class="card"><h2>Prazos em andamento</h2>${plans.length ? `<ul class="mini-l">${plans.slice(0, 5).map(t => `<li><button type="button" data-a="edit-plan" data-v="${esc(t.id)}"><b>${esc(t.title)}</b><small class="${planStatus(t) === 'late' ? 'late' : ''}">${team ? esc(firstName(userName(t.ownerId))) + '. ' : ''}${due(t)}</small></button></li>`).join('')}</ul>` : '<p class="mut">Nenhum prazo aberto nesta data.</p>'}<button type="button" class="lk" data-a="tab" data-v="planned">Ver todos os prazos</button></section>
-      ${miniCal()}
-    </aside>
-  </div>`;
+  return `${head(title, `${mine ? fmtLong(iso) : iso === h ? 'Hoje' : iso < h ? 'Dia passado' : 'Dia futuro'}.${mine ? '' : ` ${scope()}.`}${hol && list.length ? ` Feriado: ${esc(hol)}.` : ''}`, `<button type="button" class="btn red" id="novo" data-a="new">${icon('plus', 18)}<span>Nova tarefa</span></button>`)}
+  ${stats}
+  <div class="week">${ibtn('week-1', 'left', 'Semana anterior')}<div class="days move">${strip}</div>${ibtn('week1', 'right', 'Próxima semana')}${ibtn('pop-cal', 'month', 'Escolher no calendário', 'id="cal" aria-haspopup="dialog"')}${iso !== h ? '<button type="button" class="btn sm" data-a="today">Hoje</button>' : ''}</div>
+  <form class="quick" id="quick-form"><label for="quick" class="vh">Adicionar tarefa rápida</label>${icon('plus')}<input id="quick" autocomplete="off" maxlength="160" placeholder="O que precisa ser feito?" value="${esc(ui.quick)}"><button class="btn sm dark" id="quick-go">Adicionar</button><div class="qh"><div class="chips" id="chips">${quickChips()}</div></div></form>
+  <div class="agenda move">${agenda}</div>`;
 }
 
-function hoBox(u: UserProfile, iso: string): string {
-  const { ho, ac, total } = horaOp(u.id, iso, durationMin), ok = total >= HORA_OPERACIONAL_MIN;
-  return `<div class="ho"><div class="sh"><h3>Meta operacional</h3><b>${fmtDur(total)} de 2h</b></div>${bar(total / HORA_OPERACIONAL_MIN * 100, `${fmtDur(total)} de 2h`)}<p class="mut">${ok ? `Meta atingida.` : `Faltam ${fmtDur(HORA_OPERACIONAL_MIN - total)}.`} Hora operacional ${fmtDur(ho)}, acompanhamento ${fmtDur(ac)}.</p></div>`;
-}
-function teamHo(iso: string): string {
-  const m = users().filter(u => u.role !== 'leader'), ok = m.filter(u => horaOp(u.id, iso, durationMin).total >= HORA_OPERACIONAL_MIN);
-  const miss = m.filter(u => !ok.includes(u));
-  return `<div class="ho"><div class="sh"><h3>Meta operacional</h3><b>${ok.length} de ${m.length} pessoas</b></div>${bar(pct(ok.length, m.length), `${ok.length} de ${m.length}`)}<p class="mut">${miss.length ? `Abaixo de 2h: ${esc(miss.map(u => firstName(u.name)).join(', '))}.` : 'Todos com 2h ou mais planejadas.'}</p></div>`;
-}
+/* Conteúdo dos popups da tela Dia */
+export const popLate = () => { const l = lateTasks(); return l.length ? `<ul class="tasks">${l.map(({ iso, t }) => row(t, iso, { late: true, who: isTeamView() })).join('')}</ul>` : empty('Tudo em dia', 'Nenhuma tarefa de dias anteriores ficou para trás.'); };
+export const popPlans = () => { const l = openPlans(ui.date); return l.length ? `<ul class="tasks">${l.map(planRow).join('')}</ul>` : empty('Nenhum prazo em andamento', 'Prazos são entregas que levam mais de um dia.'); };
+export const popMeta = () => {
+  const iso = ui.date, v = viewed();
+  return `<p class="mut">São 2h por dia útil, somando hora operacional e acompanhamento. ${fmtLong(iso)}.</p><ul class="metas">${(v ? [v] : users().filter(u => u.role !== 'leader')).map(u => {
+    const { ho, ac, total } = horaOp(u.id, iso, durationMin);
+    return `<li>${avatar(u)}<span><span class="rl"><b>${esc(u.name)}</b><b>${fmtDur(total)}</b></span>${bar(total / HORA_OPERACIONAL_MIN * 100, `${fmtDur(total)} de 2h`, '', 'rd')}<small>${total >= HORA_OPERACIONAL_MIN ? 'Meta atingida' : `Faltam ${fmtDur(HORA_OPERACIONAL_MIN - total)}`}. Operacional ${fmtDur(ho)}, acompanhamento ${fmtDur(ac)}.</small></span></li>`;
+  }).join('')}</ul>`;
+};
+export const popPerson = (id: string) => { const l = tasksOn(ui.date).filter(t => t.ownerId === id).sort((a, b) => +a.done - +b.done || byTime(a, b)); return l.length ? `<ul class="tasks">${l.map(t => row(t, ui.date)).join('')}</ul>` : empty('Agenda livre', 'Nenhuma tarefa nesta data.'); };
 
 function grid(): string[] {
   const { year, month } = ui.cal, first = mondayOf(isoOf(new Date(year, month, 1))), last = isoOf(new Date(year, month + 1, 0)), out: string[] = [];
   for (let d = first; d <= last || out.length % 7; d = addDays(d, 1)) out.push(d);
   return out;
 }
-function miniCal(): string {
+export function miniCal(): string {
   const h = todayISO();
-  return `<section class="card cal"><div class="sh"><h2>${fmtMonth(ui.cal.year, ui.cal.month)}</h2><span>${ibtn('cal-1', 'left', 'Mês anterior')}${ibtn('cal1', 'right', 'Próximo mês')}</span></div><div class="cg">${DIAS.map(d => `<small>${d[0].toUpperCase()}</small>`).join('')}${grid().map(d => {
+  return `<section class="cal"><div class="sh"><h2>${fmtMonth(ui.cal.year, ui.cal.month)}</h2><span>${ibtn('cal-1', 'left', 'Mês anterior')}${ibtn('cal1', 'right', 'Próximo mês')}</span></div><div class="cg">${DIAS.map(d => `<small>${d[0].toUpperCase()}</small>`).join('')}${grid().map(d => {
     const ts = tasksOn(d), l = ts.some(t => taskStatus(t, d) === 'late'), hol = holidayNameOf(d);
     return `<button type="button" id="c-${d}" data-a="day" data-v="${d}" class="${+d.slice(5, 7) - 1 !== ui.cal.month ? 'out' : ''} ${d === h ? 'hoje' : ''} ${ts.length ? 'has' : ''} ${l ? 'late' : ''} ${hol ? 'hol' : ''}" ${d === ui.date ? 'aria-current="date"' : ''} aria-label="${esc(fmtLong(d))}, ${plural(ts.length, 'tarefa')}${l ? ', com atraso' : ''}${hol ? ', feriado ' + esc(hol) : ''}">${+d.slice(8)}</button>`;
   }).join('')}</div></section>`;
@@ -165,13 +176,14 @@ function miniCal(): string {
 function month(): string {
   const h = todayISO(), team = isTeamView(), g = grid();
   const total = g.filter(d => +d.slice(5, 7) - 1 === ui.cal.month).reduce((a, d) => a + tasksOn(d).length, 0);
-  return `${head(fmtMonth(ui.cal.year, ui.cal.month), `${scope()}. ${plural(total, 'tarefa')} no mês. Clique em um dia para ver os detalhes.`, `<span class="seg">${ibtn('cal-1', 'left', 'Mês anterior')}<button type="button" class="btn sm" data-a="cal-today">Hoje</button>${ibtn('cal1', 'right', 'Próximo mês')}</span>`)}
-  <div class="mg"><div class="mw">${DIAS.map(d => `<span>${d}</span>`).join('')}</div>${g.map(d => {
+  return `${head(fmtMonth(ui.cal.year, ui.cal.month), `${scope()}. ${plural(total, 'tarefa')} no mês.`, `<span class="seg">${ibtn('cal-1', 'left', 'Mês anterior')}<button type="button" class="btn sm" data-a="cal-today">Hoje</button>${ibtn('cal1', 'right', 'Próximo mês')}</span>`)}
+  <div class="mg move"><div class="mw">${DIAS.map(d => `<span>${d}</span>`).join('')}</div>${g.map(d => {
     const ts = tasksOn(d).sort(byTime), out = +d.slice(5, 7) - 1 !== ui.cal.month, hol = holidayNameOf(d), l = ts.filter(t => taskStatus(t, d) === 'late').length;
+    const dn = ts.filter(t => t.done).length, who = team ? users().map(u => [u, ts.filter(t => t.ownerId === u.id).length] as const).filter(x => x[1]) : [];
     const inside = team
-      ? users().map(u => [u, ts.filter(t => t.ownerId === u.id)] as const).filter(([, a]) => a.length).map(([u, a]) => `<button type="button" class="mp" data-a="person-day" data-v="${esc(u.id)}" data-d="${d}" data-tip aria-label="${esc(u.name)}, ${plural(a.length, 'tarefa')}">${avatar(u, 'xs')}<span>${esc(firstName(u.name))}</span><b>${a.length}</b></button>`).join('')
-      : ts.slice(0, 3).map(t => `<span class="mt1 ${taskStatus(t, d)}">${icon(t.cat, 14)}<span>${esc(t.title)}</span></span>`).join('') + (ts.length > 3 ? `<small class="mut">Mais ${ts.length - 3}</small>` : '');
-    return `<div class="md ${out ? 'out' : ''} ${d === h ? 'hoje' : ''} ${ts.length ? 'has' : ''}" data-a="open-detail" data-v="${d}"><div class="mh"><button type="button" id="m-${d}" class="dn" data-a="open-detail" data-v="${d}" aria-label="${esc(fmtLong(d))}, ${plural(ts.length, 'tarefa')}">${+d.slice(8)}</button>${l ? `<span class="tag late" title="${plural(l, 'atrasada')}">${l}<span class="vh"> atrasadas</span></span>` : ''}<span class="cnt">${ts.length || ''}</span>${ibtn('new-on', 'plus', `Nova tarefa em ${fmtDM(d)}`, `data-v="${d}"`)}</div>${hol ? `<small class="hol">${esc(hol)}</small>` : ''}<div class="mi">${inside}</div></div>`;
+      ? (ts.length ? `<span class="crowd">${who.slice(0, 5).map(([u, n]) => `<button type="button" class="mp" data-a="person-day" data-v="${esc(u.id)}" data-d="${d}" data-tip aria-label="${esc(u.name)}, ${plural(n, 'tarefa')}">${avatar(u, 'xs')}</button>`).join('')}${who.length > 5 ? `<small>+${who.length - 5}</small>` : ''}</span>` : '')
+      : ts.slice(0, 2).map(t => `<span class="mt1 ${taskStatus(t, d)}">${icon(t.cat, 14)}<span>${esc(t.title)}</span></span>`).join('') + (ts.length > 2 ? `<small class="mut">mais ${ts.length - 2}</small>` : '');
+    return `<div class="md ${out ? 'out' : ''} ${d === h ? 'hoje' : ''} ${ts.length ? 'has' : ''}" data-a="open-detail" data-v="${d}"><div class="mh"><button type="button" id="m-${d}" class="dn" data-a="open-detail" data-v="${d}" aria-label="${esc(fmtLong(d))}, ${plural(ts.length, 'tarefa')}">${+d.slice(8)}</button>${l ? `<span class="tag late" title="${plural(l, 'atrasada')}">${l}<span class="vh"> atrasadas</span></span>` : ''}<span class="cnt">${ts.length || ''}</span>${ibtn('new-on', 'plus', `Nova tarefa em ${fmtDM(d)}`, `data-v="${d}"`)}</div>${hol ? `<small class="hol">${esc(hol)}</small>` : ''}<div class="mi">${inside}</div>${ts.length ? bar(pct(dn, ts.length), `${dn} de ${ts.length} concluídas`, 'm' + d) : ''}</div>`;
   }).join('')}</div>`;
 }
 export function dayDetail(iso: string): string {
@@ -189,6 +201,10 @@ function due(t: PlannedTaskItem): string {
   const end = t.endDate || t.date, n = daysBetween(todayISO(), end);
   return n < 0 ? `Venceu há ${plural(-n, 'dia')}` : n === 0 ? 'Vence hoje' : n === 1 ? 'Vence amanhã' : `Vence em ${n} dias`;
 }
+const planRow = (t: PlannedTaskItem) => `<li class="task ${planStatus(t)}" data-id="${esc(t.id)}" data-k="${esc(t.id)}" data-plan>
+    <button type="button" id="ck-${esc(t.id)}" class="ck" role="checkbox" aria-checked="${t.done}" data-a="toggle" aria-label="Finalizar: ${esc(t.title)}"><i>${icon('check', 15)}</i></button>
+    <button type="button" id="ed-${esc(t.id)}" class="tt" data-a="open-task" aria-haspopup="dialog"><span class="tx"><b>${esc(t.title)}</b><span class="mt">${meta(t, isTeamView())}</span></span></button>
+    <span class="dl"><b>${t.done ? 'Finalizado' : due(t)}</b>${t.done ? `<small>${fmtBR(t.endDate || t.date)}</small>` : bar(Math.max(4, Math.min(100, daysBetween(t.date, todayISO()) / Math.max(1, daysBetween(t.date, t.endDate || t.date)) * 100)), `${fmtBR(t.date)} a ${fmtBR(t.endDate || t.date)}`, 'pl' + t.id, planStatus(t) === 'late' ? 'rd' : '')}</span></li>`;
 function planned(): string {
   const all = data.planned.filter(visible).sort((a, b) => (a.endDate || a.date).localeCompare(b.endDate || b.date));
   const by = { all, pending: all.filter(t => planStatus(t) === 'pending'), late: all.filter(t => planStatus(t) === 'late'), done: all.filter(t => t.done) };
@@ -198,13 +214,9 @@ function planned(): string {
     ['Vencem nesta semana', list.filter(t => planStatus(t) === 'pending' && (t.endDate || t.date) <= sun)],
     ['Mais adiante', list.filter(t => planStatus(t) === 'pending' && (t.endDate || t.date) > sun)],
     ['Finalizados', list.filter(t => t.done).reverse()]];
-  return `${head('Prazos', `Tarefas planejadas com início e fim, da mais urgente à mais distante. ${scope()}.`, `<button type="button" class="btn red" id="novo" data-a="new-plan">${icon('plus', 18)}<span>Novo prazo</span></button>`)}
+  return `${head('Prazos', `Do mais urgente ao mais distante. ${scope()}.`, `<button type="button" class="btn red" id="novo" data-a="new-plan">${icon('plus', 18)}<span>Novo prazo</span></button>`)}
   <div class="tabs" role="group" aria-label="Situação">${([['all', 'Todos'], ['pending', 'Pendentes'], ['late', 'Vencidos'], ['done', 'Finalizados']] as const).map(([k, l]) => `<button type="button" id="pf-${k}" data-a="pf" data-v="${k}" aria-pressed="${ui.plannedFilter === k}">${l} <span>${by[k].length}</span></button>`).join('')}</div>
-  ${list.length ? groups.filter(g => g[1].length).map(([n, ts]) => `<section class="pg"><h2>${n}</h2><ul class="tasks">${ts.map(t => `<li class="task ${planStatus(t)}" data-id="${esc(t.id)}" data-plan>
-    <button type="button" id="ck-${esc(t.id)}" class="ck" role="checkbox" aria-checked="${t.done}" data-a="toggle" aria-label="Finalizar: ${esc(t.title)}"><i>${icon('check', 15)}</i></button>
-    <button type="button" id="ed-${esc(t.id)}" class="tt" data-a="edit"><b>${esc(t.title)}</b><span class="mt">${meta(t, isTeamView())}</span>${t.notes ? `<span class="nt">${esc(t.notes)}</span>` : ''}</button>
-    <span class="dl"><b>${t.done ? 'Finalizado' : due(t)}</b><small>${fmtBR(t.date)}${t.endDate && t.endDate !== t.date ? ` a ${fmtBR(t.endDate)}` : ''}</small></span>
-    <span class="ra">${ibtn('del', 'trash', 'Excluir')}</span></li>`).join('')}</ul></section>`).join('') : empty('Nenhum prazo aqui', ui.plannedFilter === 'all' ? 'Cadastre entregas que levam mais de um dia, como apostilas e turmas.' : 'Troque a situação acima para ver outros prazos.')}`;
+  ${list.length ? groups.filter(g => g[1].length).map(([n, ts]) => `<section class="pg"><h2>${n}</h2><ul class="tasks">${ts.map(planRow).join('')}</ul></section>`).join('') : empty('Nenhum prazo aqui', ui.plannedFilter === 'all' ? 'Cadastre entregas que levam mais de um dia, como apostilas e turmas.' : 'Troque a situação acima para ver outros prazos.')}`;
 }
 
 /* ================= Painel ================= */
@@ -213,23 +225,56 @@ export function periodRange(): [string, string, string] {
   const d = dateOf(ui.periodRef), y = d.getFullYear(), m = d.getMonth();
   return [isoOf(new Date(y, m, 1)), isoOf(new Date(y, m + 1, 0)), fmtMonth(y, m)];
 }
-function dashboard(): string {
-  const [a, b, label] = periodRange(), h = todayISO(), all = allTasks().filter(({ t }) => visible(t)), inP = all.filter(({ iso }) => iso >= a && iso <= b);
-  const done = inP.filter(x => x.t.done).length, late = all.filter(({ iso, t }) => taskStatus(t, iso) === 'late').length, mins = inP.reduce((s, x) => s + durationMin(x.t), 0);
-  const due = inP.filter(x => x.iso <= h).length, doneDue = inP.filter(x => x.iso <= h && x.t.done).length;
-  const agg = (key: (t: TaskItem) => string) => {
-    const m = new Map<string, { n: number; d: number; m: number }>();
-    for (const { t } of inP) { const k = key(t), e = m.get(k) || { n: 0, d: 0, m: 0 }; e.n++; if (t.done) e.d++; e.m += durationMin(t); m.set(k, e); }
-    return [...m].sort((x, y) => y[1].m - x[1].m || y[1].n - x[1].n);
-  };
-  const table = (title: string, first: string, rows: ReturnType<typeof agg>, name: (k: string) => string) => `<section class="card"><h2>${title}</h2><div class="scroll"><table><thead><tr><th>${first}</th><th class="r">Tarefas</th><th class="r">Concluídas</th><th class="r">Tempo</th><th>Parte do tempo</th></tr></thead><tbody>${rows.map(([k, e]) => { const p = mins ? e.m / mins * 100 : e.n / inP.length * 100; return `<tr><td>${name(k)}</td><td class="r">${e.n}</td><td class="r">${e.d}</td><td class="r">${fmtDur(e.m)}</td><td class="pb">${bar(p, `${Math.round(p)}%`)}<b>${Math.round(p)}%</b></td></tr>`; }).join('')}</tbody></table></div></section>`;
-  return `${head('Painel', `${scope()}. ${label}.`, `<span class="seg"><span class="tabs sm" role="group" aria-label="Período"><button type="button" id="p-week" data-a="period" data-v="week" aria-pressed="${ui.period === 'week'}">Semana</button><button type="button" id="p-month" data-a="period" data-v="month" aria-pressed="${ui.period === 'month'}">Mês</button></span>${ibtn('per-1', 'left', 'Período anterior')}<button type="button" class="btn sm" data-a="per0">Atual</button>${ibtn('per1', 'right', 'Próximo período')}</span>`)}
-  <div class="kpis"><div><h2>Realizadas</h2><p class="big">${done}<small> de ${inP.length}</small></p><p class="mut">No período escolhido</p></div>
-  <div><h2>Conclusão até hoje</h2><p class="big">${pct(doneDue, due)}<small>%</small></p><p class="mut">${doneDue} de ${due} com data até hoje</p></div>
-  <div><h2>Tempo planejado</h2><p class="big">${fmtDur(mins)}</p><p class="mut">Soma das tarefas com início e fim</p></div>
-  <button type="button" data-a="see-late" class="${late ? 'alerta' : ''}"><h2>Atrasadas</h2><p class="big">${late}</p><p class="mut">${late ? 'De qualquer data. Abrir para resolver' : 'Nada pendente de dias anteriores'}</p></button></div>
-  ${inP.length ? table('Tempo por categoria', 'Categoria', agg(t => t.cat), k => `<span class="cat">${icon(k, 18)}${esc(catOf(k).label)}</span>`) + table('Tempo por carteira', 'Carteira', agg(t => t.carteira), k => esc(k || 'Sem carteira')) : empty('Sem tarefas neste período', 'Escolha outro período ou limpe os filtros.')}`;
+const inPeriod = (a: string, b: string) => allTasks().filter(({ iso, t }) => iso >= a && iso <= b && visible(t));
+type Agg = [string, { n: number; d: number; m: number }][];
+function agg(l: { t: TaskItem }[], key: (t: TaskItem) => string): Agg {
+  const m = new Map<string, { n: number; d: number; m: number }>();
+  for (const { t } of l) { const k = key(t), e = m.get(k) || { n: 0, d: 0, m: 0 }; e.n++; if (t.done) e.d++; e.m += durationMin(t); m.set(k, e); }
+  return [...m].sort((x, y) => y[1].m - x[1].m || y[1].n - x[1].n);
 }
+/** Os mesmos números dos gráficos, linha a linha. */
+export function popTable(): string {
+  const [a, b] = periodRange(), l = inPeriod(a, b), mins = l.reduce((s, x) => s + durationMin(x.t), 0);
+  const table = (first: string, rows: Agg, name: (k: string) => string) => `<h3>${first}</h3><div class="scroll"><table><thead><tr><th>${first}</th><th class="r">Tarefas</th><th class="r">Concluídas</th><th class="r">Tempo</th><th class="r">Parte</th></tr></thead><tbody>${rows.map(([k, e]) => `<tr><td>${name(k)}</td><td class="r">${e.n}</td><td class="r">${e.d}</td><td class="r">${fmtDur(e.m)}</td><td class="r">${Math.round(mins ? e.m / mins * 100 : e.n / l.length * 100)}%</td></tr>`).join('')}</tbody></table></div>`;
+  return l.length ? table('Categoria', agg(l, t => t.cat), k => `<span class="cat">${icon(k, 18)}${esc(catOf(k).label)}</span>`) + table('Carteira', agg(l, t => t.carteira), k => esc(k || 'Sem carteira')) + (isTeamView() ? table('Pessoa', agg(l, t => t.ownerId), k => esc(userName(k))) : '') : empty('Sem tarefas neste período', 'Escolha outro período.');
+}
+function dashboard(): string {
+  const [a, b, label] = periodRange(), h = todayISO(), week = ui.period === 'week', inP = inPeriod(a, b), v = viewed();
+  const pa = week ? addDays(a, -7) : isoOf(new Date(dateOf(a).getFullYear(), dateOf(a).getMonth() - 1, 1)), prev = inPeriod(pa, addDays(a, -1));
+  const sum = (l: typeof inP) => l.reduce((s, x) => s + durationMin(x.t), 0), mins = sum(inP), done = inP.filter(x => x.t.done).length, late = lateTasks().length;
+  const due = inP.filter(x => x.iso <= h), dd = due.filter(x => x.t.done).length, c = pct(dd, due.length), pm = sum(prev);
+  const days = Array.from({ length: daysBetween(a, b) + 1 }, (_, i) => addDays(a, i)), by = new Map<string, TaskItem[]>();
+  inP.forEach(({ iso, t }) => by.set(iso, [...(by.get(iso) || []), t]));
+  const lab = (d: string) => week ? DIAS[(dateOf(d).getDay() + 6) % 7] : String(+d.slice(8));
+  const perDay = columns(days.map(d => { const ts = by.get(d) || [], n = ts.filter(t => t.done).length; return { label: lab(d), a: n, b: ts.length - n, now: d === h, act: `data-a="open-detail" data-v="${d}"`, aria: `${fmtLong(d)}: ${n} concluídas, ${ts.length - n} em aberto`, tip: `<b>${esc(fmtLong(d))}</b><small>${n} concluídas, ${ts.length - n} em aberto</small>` }; }), 'day', { every: week ? 1 : 3 });
+
+  const cats = agg(inP, t => t.cat).filter(x => x[1].m), top = cats.length > 6 ? cats.slice(0, 5) : cats, rest = cats.slice(top.length);
+  const slices: Slice[] = top.map(([k, e]) => ({ label: catOf(k).short, icon: icon(k, 16), v: e.m, text: fmtDur(e.m) }));
+  if (rest.length) { const m = rest.reduce((s, x) => s + x[1].m, 0); slices.push({ label: `Outras ${rest.length}`, icon: icon('plus', 16), v: m, text: fmtDur(m) }); }
+
+  // Oito semanas encerradas: a semana em curso, ainda incompleta, pareceria uma queda.
+  const last = addDays(mondayOf(h), -7), ref = mondayOf(week ? a : b), end = ref < last ? ref : last, first = allTasks().filter(x => visible(x.t)).reduce((m, x) => x.iso < m ? x.iso : m, h);
+  const weeks = Array.from({ length: 8 }, (_, i) => addDays(end, (i - 7) * 7)).filter(w => addDays(w, 6) >= first).map(w => { const l = inPeriod(w, addDays(w, 6)), n = l.filter(x => x.t.done).length; return { label: fmtDM(w), v: n, tip: `<b>Semana de ${fmtDM(w)}</b><small>${n} de ${l.length} concluídas</small>` }; });
+
+  const people = v ? (v.role === 'leader' ? '' : `<section class="card c4"><h2>Meta operacional por dia</h2>${columns(days.filter(d => dateOf(d).getDay() % 6).map(d => { const m = horaOp(v.id, d, durationMin).total; return { label: lab(d), a: r1(m / 60), b: 0, now: d === h, act: `data-a="open-detail" data-v="${d}"`, aria: `${fmtLong(d)}: ${fmtDur(m)}`, tip: `<b>${esc(fmtLong(d))}</b><small>${fmtDur(m)} de 2h</small>` }; }), 'meta', { unit: 'h', goal: 2, goalLabel: 'meta', every: week ? 1 : 4 })}</section>`)
+    : `<section class="card c4"><h2>Carga por pessoa</h2>${ranks(agg(inP, t => t.ownerId).sort((x, y) => y[1].n - x[1].n).slice(0, 8).map(([k, e]) => ({ label: firstName(userName(k)), html: data.users[k] ? avatar(data.users[k], 'xs') : '', a: e.d, b: e.n - e.d, text: `${e.d}/${e.n}`, act: `data-a="dash-person" data-v="${esc(k)}"`, tip: `<b>${esc(userName(k))}</b><small>${e.d} concluídas, ${e.n - e.d} em aberto, ${fmtDur(e.m)}</small>` })), 'pp')}</section>`;
+  const car = agg(inP, t => t.carteira).filter(x => x[0]).slice(0, 6);
+  const delta = (n: number, txt: string) => !prev.length ? 'Sem período anterior' : n ? `<em>${n > 0 ? '+' : '-'}${txt}</em> que ${week ? 'na semana' : 'no mês'} anterior` : `Igual ${week ? 'à semana' : 'ao mês'} anterior`;
+  const kpi = (pic: string, big: string, l: string, sub: string) => `<div class="stat">${pic}<span><b>${big}</b><small>${l}</small><small class="dl2">${sub}</small></span></div>`;
+  return `${head('Painel', `${scope()}. ${label}.`, `<span class="seg"><span class="tabs sm" role="group" aria-label="Período"><button type="button" id="p-week" data-a="period" data-v="week" aria-pressed="${week}">Semana</button><button type="button" id="p-month" data-a="period" data-v="month" aria-pressed="${!week}">Mês</button></span>${ibtn('per-1', 'left', 'Período anterior')}<button type="button" class="btn sm" data-a="per0">Atual</button>${ibtn('per1', 'right', 'Próximo período')}</span>`)}
+  <div class="stats k4 move">${kpi(ring(c, 'k-c', `${c}%`, icon('check', 22)), `${c}%`, 'conclusão até hoje', `${dd} de ${due.length} até hoje`)}
+  ${kpi(`<span class="disc">${icon('day', 26)}</span>`, `${done}<i> de ${inP.length}</i>`, 'tarefas realizadas', delta(inP.length - prev.length, plural(Math.abs(inP.length - prev.length), 'planejada')))}
+  ${kpi(`<span class="disc">${icon('hora-operacional', 26)}</span>`, fmtDur(mins), 'tempo planejado', delta(mins - pm, fmtDur(Math.abs(mins - pm))))}
+  <button type="button" id="k-late" data-a="pop-late" aria-haspopup="dialog" class="stat ${late ? 'hot' : ''}"><span class="disc">${icon(late ? 'late' : 'check', 26)}</span><span><b>${late || 'Em dia'}</b><small>${late ? (late === 1 ? 'tarefa atrasada' : 'tarefas atrasadas') : 'nenhuma atrasada'}</small><small class="dl2">${late ? 'Abrir para resolver' : 'De qualquer data'}</small></span></button></div>
+  ${inP.length ? `<div class="dash move">
+    <section class="card c7"><div class="sh"><h2>Tarefas por dia</h2><span class="lgd"><i class="a"></i>Concluídas<i class="b"></i>Em aberto</span></div>${perDay}</section>
+    <section class="card c5"><div class="sh"><h2>Tempo por categoria</h2><button type="button" class="lk" id="tabela" data-a="pop-table" aria-haspopup="dialog">Ver em tabela</button></div>${slices.length ? donut(slices, fmtDur(mins), week ? 'na semana' : 'no mês') : empty('Sem horários', 'As tarefas deste período não têm início e fim.')}</section>
+    <section class="card c4"><h2>Concluídas por semana</h2><p class="mut">Semanas já encerradas</p>${weeks.length ? trend(weeks) : empty('Ainda sem histórico', 'O gráfico começa quando a primeira semana terminar.')}</section>
+    ${people}
+    <section class="card c4 ${people ? '' : 'c8'}"><h2>Tempo por carteira</h2>${car.length ? ranks(car.map(([k, e]) => ({ label: k, a: e.m, text: fmtDur(e.m), tip: `<b>${esc(k)}</b><small>${plural(e.n, 'tarefa')}, ${e.d} concluídas</small>` })), 'cc') : empty('Sem carteiras', 'Nenhuma tarefa deste período tem carteira.')}</section>
+  </div>` : empty('Sem tarefas neste período', 'Escolha outro período ou limpe os filtros.')}`;
+}
+const r1 = (n: number) => Math.round(n * 10) / 10;
 
 /* ================= Equipe ================= */
 function team(): string {
@@ -240,13 +285,13 @@ function team(): string {
     all.forEach(({ iso, t }) => { if (t.ownerId === u.id) c[taskStatus(t, iso)]++; });
     const ho = horaOp(u.id, h, durationMin).total, mine = u.id === ui.userId;
     return { late: c.late, html: `<li class="person"><button type="button" class="pn" data-a="person" data-v="${esc(u.id)}" title="Abrir agenda">${avatar(u, 'lg')}<span><b>${esc(u.name)}${mine ? ' <em>Você</em>' : ''}</b><small>${esc(u.cargo || (u.role === 'leader' ? 'Líder' : 'Membro'))}${u.email ? ` · ${esc(u.email)}` : ''}</small>${u.carteiras.length ? `<small>${esc(u.carteiras.join(', '))}</small>` : ''}</span></button>
-      <div class="ph">${u.role === 'leader' ? '' : `<small>Meta hoje: <b>${fmtDur(ho)} de 2h</b></small>${bar(ho / HORA_OPERACIONAL_MIN * 100, `${fmtDur(ho)} de 2h`)}`}</div>
+      <div class="ph">${u.role === 'leader' ? '' : `<small>Meta hoje: <b>${fmtDur(ho)} de 2h</b></small>${bar(ho / HORA_OPERACIONAL_MIN * 100, `${fmtDur(ho)} de 2h`, 'tm' + u.id, 'rd')}`}</div>
       <dl><div><dt>Realizadas</dt><dd>${c.done}</dd></div><div><dt>Pendentes</dt><dd>${c.pending}</dd></div><div class="${c.late ? 'late' : ''}"><dt>Atrasadas</dt><dd>${c.late}</dd></div></dl>
       <span class="ra">${mine ? ibtn('profile', 'edit', 'Editar meu perfil') : ibtn('edit-user', 'edit', `Editar ${u.name}`, `data-v="${esc(u.id)}"`) + ibtn('del-user', 'trash', `Remover ${u.name}`, `data-v="${esc(u.id)}"`)}</span></li>` };
   };
   const sec = (n: string, us: UserProfile[]) => us.length ? `<section class="pg"><h2>${n} <span class="mut">${us.length}</span></h2><ul class="people">${us.map(line).sort((a, b) => b.late - a.late).map(x => x.html).join('')}</ul></section>` : '';
   return `${head('Equipe', `${plural(users().length, 'pessoa')}. Quem tem mais atrasos aparece primeiro.`, `<button type="button" class="btn" data-a="carteiras">${icon('tag', 18)}Carteiras</button><button type="button" class="btn red" id="novo" data-a="new-user">${icon('plus', 18)}<span>Adicionar pessoa</span></button>`, false)}
-  <div class="kpis two"><button type="button" data-a="team-late" class="${late ? 'alerta' : ''}"><h2>Tarefas atrasadas</h2><p class="big">${late}</p><p class="mut">${late ? 'Em toda a equipe. Abrir a lista' : 'Nenhuma em toda a equipe'}</p></button>
+  <div class="kpis two"><button type="button" data-a="team-late" class="${late ? 'hot' : ''}"><h2>Tarefas atrasadas</h2><p class="big">${late}</p><p class="mut">${late ? 'Em toda a equipe. Abrir a lista' : 'Nenhuma em toda a equipe'}</p></button>
   <div><h2>Onde a equipe mais atua</h2><ul class="top3">${cats.map(([k, [n, m]]) => `<li><span class="cat">${icon(k, 18)}${esc(catOf(k).label)}</span><b>${plural(n, 'tarefa')}, ${fmtDur(m)}</b></li>`).join('') || '<li class="mut">Nenhuma tarefa cadastrada.</li>'}</ul></div></div>
   ${sec('Membros', users().filter(u => u.role !== 'leader'))}${sec('Líderes', users().filter(u => u.role === 'leader'))}`;
 }
@@ -258,7 +303,7 @@ function settings(): string {
   return `${head('Ajustes', 'Dados, equipe e preferências da sua conta.', '', false)}<div class="sets">
   <section><h2>Dados</h2><ul>${it('import', 'import', 'Importar cronograma', 'Planilha Excel ou CSV, com conferência antes de gravar')}${L ? it('export', 'export', 'Exportar cronogramas', 'Planilha .xlsx da equipe ou de uma pessoa') : ''}</ul></section>
   ${L ? `<section><h2>Equipe</h2><ul><li class="only-m2">${it('go-team', 'team', 'Ver equipe', 'Situação de cada pessoa').slice(4, -5)}</li>${it('new-user', 'user', 'Adicionar pessoa', 'Novo membro ou líder')}${it('carteiras', 'tag', 'Gerenciar carteiras', 'Lista usada por toda a equipe')}</ul></section>` : ''}
-  <section><h2>Sua conta</h2><ul>${it('profile', 'user', 'Meu perfil', 'Foto, cargo, e-mail e carteiras')}${it('password', 'key', 'Alterar senha', 'Pede a senha atual')}${it('theme', 'theme', dark ? 'Usar modo claro' : 'Usar modo escuro', 'Vale só para este navegador')}${it('logout', 'exit', 'Sair', 'Encerra o acesso neste navegador')}</ul></section></div>`;
+  <section><h2>Sua conta</h2><ul>${it('profile', 'user', 'Meu perfil', 'Foto, cargo, e-mail e carteiras')}${it('password', 'key', 'Alterar senha', 'Pede a senha atual')}${it('theme', 'theme', dark ? 'Usar modo claro' : 'Usar modo escuro', 'Vale só para este navegador')}${TESTE ? it('reset', 'import', 'Recomeçar dados de teste', 'Volta às pessoas e tarefas iniciais') : ''}${it('logout', 'exit', 'Sair', 'Encerra o acesso neste navegador')}</ul></section></div>`;
 }
 
 /* ================= Entrada ================= */

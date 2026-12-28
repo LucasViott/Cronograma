@@ -19,6 +19,7 @@ const P: Record<string, string> = {
   cloud: '<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4.3 4.3 0 0 1 17.5 18z"/>', off: '<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9.5 4.3 4.3 0 0 1 17.5 18zM4 4l16 16"/>',
   import: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', export: '<path d="M12 15V4M7 9l5-5 5 5M5 20h14"/>',
   tag: '<path d="M4 4h7l9 9-7 7-9-9z"/><path d="M8.5 8.500v.1"/>', key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/>',
+  filter: '<path d="M4 6h16M7 12h10M10 18h4"/>', table: '<rect x="4" y="5" width="16" height="14" rx="3"/><path d="M4 10h16M10 10v9"/>', note: '<path d="M5 5h14v9l-5 5H5zM14 19v-5h5"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-6.5 7-6.500s7 2.5 7 6.5"/>', theme: '<path d="M20 14A8.5 8.5 0 0 1 10 4a8.5 8.5 0 1 0 10 10z"/>',
   exit: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>', side: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M9.5 5v14"/>',
   'capacitacao-inicial': '<path d="M3 9l9-4 9 4-9 4zM7 11v5c3 2.5 7 2.5 10 0v-5"/>',
@@ -33,11 +34,8 @@ const P: Record<string, string> = {
 export const icon = (n: string, s = 20) =>
   `<svg class="i" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n] || ''}</svg>`;
 
-/** Ícone do Cronoplano: desenho e cores originais, sem alteração. */
-export const crono = (s: number) => `<svg class="crono" viewBox="0 0 64 64" width="${s}" height="${s}" aria-hidden="true">
-<path d="M49.34 18.45 A 22 22 0 1 0 49.34 45.55" fill="none" stroke="url(#cronoGrad)" stroke-width="9" stroke-linecap="round"/>
-<g stroke="currentColor" stroke-width="2.4" stroke-linecap="round" opacity=".7"><line x1="32" y1="17" x2="32" y2="20.5"/><line x1="17" y1="32" x2="20.5" y2="32"/><line x1="32" y1="43.5" x2="32" y2="47"/></g>
-<path d="M24.8 25.2 L32 32.2 L42.5 25" fill="none" stroke="url(#cronoGrad)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="32" cy="32.2" r="2.6" fill="currentColor"/></svg>`;
+/** Ícone do Cronoplano na cor da marca: o "C" de relógio continua, e os ponteiros viram um visto de tarefa feita. */
+export const crono = (s: number) => `<svg class="crono" viewBox="0 0 64 64" width="${s}" height="${s}" aria-hidden="true"><rect width="64" height="64" rx="17" fill="#D2272F"/><g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round"><path class="c1" pathLength="1" d="M45.4 21.700A17 17 0 1 0 45.4 42.300" stroke-width="6.5"/><path class="c2" pathLength="1" d="M25.500 31.500L31.500 37.500L43 26" stroke-width="5"/></g></svg>`;
 
 const label = 'role="img" aria-label="Bulgarelli Qualidade &amp; Treinamento"';
 export const logo = () => `<span class="logo on-light" ${label}>${claro}</span><span class="logo on-dark" ${label}>${escuro}</span>`;

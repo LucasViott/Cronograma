@@ -2,9 +2,11 @@ import '@fontsource-variable/montserrat/wght.css';
 import './index.css';
 import { TESTE } from './config';
 import { THEME_KEY } from './constants';
-import { $, $$, addDays, dateOf, firstName, fmtDM, fmtLong, hashPassword, isoOf, normalizeName, plural, todayISO } from './utils';
+import { $, $$, addDays, dateOf, esc, firstName, fmtDM, fmtLong, hashPassword, isoOf, normalizeName, plural, todayISO } from './utils';
 import { addPlanned, addTask, commit, connect, data, enter, findPlanned, findTask, flush, goTo, isLeader, lateTasks, load, me, removePlanned, removeTask, removeUser, resetTo, saveUI, seedPredefined, setOnChange, sync, ui, updatePlanned, updateTask } from './store';
-import { dayDetail, isWorkday, login, loginView, quickChips, quickParse, shell, tip } from './views';
+import { dayDetail, greet, isWorkday, login, loginView, miniCal, popLate, popMeta, popPerson, popPlans, popTable, quickChips, quickParse, shell, taskCard, tip } from './views';
+import { crono } from './icons';
+import { leave, play, shut, snap, welcome, type Mode } from './motion';
 import { confirmar, modal, toast } from './ui';
 import { carteirasForm, passwordForm, taskForm, userForm } from './forms';
 import { exportForm, importForm } from './excel';
@@ -12,7 +14,10 @@ import { demoData } from './demo';
 import type { Tab } from './types';
 
 const app = $('#app')!;
-let detail: { iso: string; el: HTMLElement } | null = null;
+/** Popup vivo: o conteúdo acompanha os dados enquanto está aberto. */
+let live: { el: HTMLElement; html: () => string } | null = null;
+let seen = { tab: '', ref: '', view: '' };
+const skeleton = app.innerHTML;
 
 /** Redesenha a tela preservando foco, cursor e o que está digitado. */
 function render() {
@@ -20,8 +25,12 @@ function render() {
   let sel: [number | null, number | null] | null = null;
   try { if (id && 'selectionStart' in a!) sel = [a!.selectionStart, a!.selectionEnd]; } catch { /* campo sem cursor */ }
   const typed = $$<HTMLInputElement>('.login input', app).map(i => [i.id, i.value]);
+  const before = snap(app);
   if (!me()) {
-    if (ui.userId && !sync.ready && sync.status !== 'offline') login.step = 'wait'; else if (login.step === 'wait') login.step = 'name';
+    seen.tab = '';
+    // Pessoa já identificada, banco ainda respondendo: mostra o esqueleto da tela, não a entrada.
+    if (ui.userId && !sync.ready && sync.status !== 'offline') { app.innerHTML = skeleton; document.documentElement.classList.add('on'); return; }
+
     app.innerHTML = loginView();
     typed.forEach(([i, v]) => { const f = document.getElementById(i) as HTMLInputElement | null; if (f && v) f.value = v; });
   } else {
@@ -29,7 +38,11 @@ function render() {
     const strip = $('.days', app)?.scrollLeft;
     app.innerHTML = shell();
     if (strip) $('.days', app)?.scrollTo(strip, 0); else { const d = $('.days', app), c = $('.wd[aria-current]', app); if (d && c) d.scrollLeft = c.offsetLeft - d.offsetLeft - d.clientWidth / 2 + c.clientWidth / 2; }
-    if (detail) detail.el.innerHTML = dayDetail(detail.iso);
+    const ref = ui.tab === 'dashboard' ? ui.period + ui.periodRef : ui.tab === 'month' ? ui.cal.year * 100 + ui.cal.month + '' : ui.tab === 'daily' ? ui.date : '', view = `${ui.viewId}`;
+    const mode: Mode = seen.tab !== ui.tab ? 'enter' : seen.ref !== ref || seen.view !== view ? 'slide' : 'same';
+    play(app, before, mode, ref < seen.ref ? -1 : 1);
+    seen = { tab: ui.tab, ref, view };
+    if (live) { const b = snap(live.el); live.el.innerHTML = live.html(); play(live.el, b, 'same'); }
   }
   const f = id && document.getElementById(id) as HTMLInputElement | null;
   if (f) { f.focus({ preventScroll: true }); try { if (sel) f.setSelectionRange(sel[0], sel[1]); } catch { /* idem */ } }
@@ -37,7 +50,7 @@ function render() {
 setOnChange(render);
 
 function go(tab: Tab) {
-  ui.tab = tab; ui.bell = false;
+  ui.tab = tab; ui.bell = ui.filt = false;
   saveUI(); render();
   window.scrollTo(0, 0);
 }
@@ -45,23 +58,31 @@ function theme(t: string) {
   document.documentElement.dataset.theme = t;
   try { localStorage.setItem(THEME_KEY, t); } catch { /* sem armazenamento */ }
 }
-function openDetail(iso: string) {
-  const old = $('dialog[open]') as HTMLDialogElement | null;
-  if (old) old.close();
-  modal({
-    title: fmtLong(iso), wide: true, body: `<div id="dd">${dayDetail(iso)}</div>`,
-    extra: `<button type="button" class="btn red" data-a="new-on" data-v="${iso}">Nova tarefa</button><button type="button" class="btn" data-a="open-day" data-v="${iso}">Abrir o dia</button>`,
-    onOpen: d => { detail = { iso, el: $('#dd', d)! }; }, onClose: () => { detail = null; }
-  });
+const openDlg = () => $$<HTMLDialogElement>('dialog[open]').pop() || null;
+function popup(title: string, html: () => string, extra = '', wide = true) {
+  openDlg()?.close();
+  modal({ title, wide, body: `<div class="live">${html()}</div>`, extra, onOpen: d => { live = { el: $('.live', d)!, html }; }, onClose: () => { live = null; } });
 }
+const openDetail = (iso: string) => popup(fmtLong(iso), () => dayDetail(iso), `<button type="button" class="btn red" data-a="new-on" data-v="${iso}">Nova tarefa</button><button type="button" class="btn" data-a="open-day" data-v="${iso}">Abrir o dia</button>`);
+/** Alvo de uma ação: a linha da lista ou o popup da tarefa. */
+const target = (el: HTMLElement) => { const li = el.closest<HTMLElement>('[data-id]')!; return { li, id: li.dataset.id!, plan: 'plan' in li.dataset, dlg: li instanceof HTMLDialogElement ? li : null }; };
 const nextWork = (iso: string) => { let d = addDays(iso < todayISO() ? todayISO() : iso, iso < todayISO() ? 0 : 1); while (!isWorkday(d)) d = addDays(d, 1); return d; };
-const seeLate = () => { ui.carteira = ui.cat = ''; ui.allLate = true; goTo(todayISO()); go('daily'); $('.atraso')?.scrollIntoView({ block: 'center' }); };
+const seeLate = () => { ui.carteira = ui.cat = ''; saveUI(); render(); A['pop-late'](app, ''); };
 function moveCal(n: number) { const d = new Date(ui.cal.year, ui.cal.month + n, 1); ui.cal = { year: d.getFullYear(), month: d.getMonth() }; render(); }
 function movePeriod(n: number) {
   if (!n) ui.periodRef = todayISO();
   else if (ui.period === 'week') ui.periodRef = addDays(ui.periodRef, 7 * n);
   else { const d = dateOf(ui.periodRef); ui.periodRef = isoOf(new Date(d.getFullYear(), d.getMonth() + n, 1)); }
   render();
+}
+
+/** Entrada bem-sucedida: a saudação cobre a troca de tela e a agenda aparece por baixo. */
+function arrive(u: typeof data.users[string], changed = false) {
+  (document.activeElement as HTMLElement | null)?.blur();
+  welcome(`${crono(112)}<p>${greet()}, ${esc(firstName(u.name))}</p>`, () => {
+    enter(u); Object.assign(login, { step: 'name', userId: '', name: '' });
+    if (changed) commit(); else { saveUI(); render(); }
+  });
 }
 
 /** Toda ação da tela passa por aqui: data-a="nome". */
@@ -72,41 +93,56 @@ const A: Record<string, (el: HTMLElement, v: string) => void | Promise<void>> = 
     if (await flush()) toast(TESTE ? 'Versão de teste: tudo está gravado neste navegador.' : 'Tudo salvo na nuvem.');
     else if (sync.status === 'offline') toast('Sem conexão. As alterações estão neste navegador e serão enviadas assim que a rede voltar.');
   },
-  bell: () => { ui.bell = !ui.bell; render(); },
+  bell: () => { ui.bell = !ui.bell; ui.filt = false; render(); },
+  filt: () => { ui.filt = !ui.filt; ui.bell = false; render(); if (ui.filt) $('#f-car')?.focus(); },
+  'show-done': () => { ui.showDone = !ui.showDone; render(); },
   'read-all': () => { data.notifications.forEach(n => { if (n.userId === ui.userId) n.seen = true; }); commit(); },
   clear: () => { ui.carteira = ui.cat = ''; saveUI(); render(); },
-  day: (_, v) => { goTo(v); render(); }, today: () => { goTo(todayISO()); go('daily'); },
+  day: (_, v) => { goTo(v); if (openDlg()) shut(openDlg()!); render(); }, today: () => { goTo(todayISO()); go('daily'); },
   'week-1': () => { goTo(addDays(ui.date, -7)); render(); }, week1: () => { goTo(addDays(ui.date, 7)); render(); },
   'cal-1': () => moveCal(-1), cal1: () => moveCal(1), 'cal-today': () => { goTo(todayISO()); render(); },
   period: (_, v) => { ui.period = v as 'week' | 'month'; saveUI(); render(); }, 'per-1': () => movePeriod(-1), per0: () => movePeriod(0), per1: () => movePeriod(1),
   pf: (_, v) => { ui.plannedFilter = v as typeof ui.plannedFilter; saveUI(); render(); },
-  'all-late': () => { ui.allLate = !ui.allLate; render(); }, 'see-late': seeLate, 'team-late': () => { ui.viewId = null; seeLate(); },
-  person: (_, v) => { ui.viewId = v; go('daily'); },
+  'see-late': seeLate, 'team-late': () => { ui.viewId = null; seeLate(); },
+  'pop-day': () => popup(fmtLong(ui.date), () => dayDetail(ui.date)),
+  'pop-late': () => popup('Tarefas atrasadas', popLate, lateTasks().length > 1 ? '<button type="button" class="btn dark" data-a="all-today">Trazer todas para hoje</button>' : ''),
+  'pop-plans': () => popup('Prazos em andamento', popPlans, '<button type="button" class="btn" data-a="go-plans">Ver todos os prazos</button>'),
+  'pop-meta': () => popup('Meta operacional', popMeta, '', false), 'pop-cal': () => popup('Ir para uma data', miniCal, '', false), 'pop-table': () => popup('Números do período', popTable),
+  'pop-person': (_, v) => popup(data.users[v]?.name || '', () => popPerson(v), `<button type="button" class="btn red" data-a="new-for" data-v="${esc(v)}">Nova tarefa</button><button type="button" class="btn" data-a="person" data-v="${esc(v)}">Abrir agenda</button>`),
+  'go-plans': () => { openDlg()?.close(); go('planned'); }, 'dash-person': (_, v) => { ui.viewId = v; saveUI(); render(); scrollTo({ top: 0, behavior: 'smooth' }); },
+  'new-for': (_, v) => { openDlg()?.close(); ui.viewId = v; saveUI(); render(); taskForm({ date: ui.date }); },
+  'open-task': el => {
+    const { id, plan } = target(el), c = taskCard(id, plan);
+    if (c) modal({ title: c.title, body: c.body, foot: c.foot, id, plan });
+  },
+  person: (_, v) => { openDlg()?.close(); ui.viewId = v; go('daily'); },
   'person-day': (el, v) => { ui.viewId = v; goTo(el.dataset.d!); go('daily'); },
   'open-detail': (_, v) => openDetail(v),
   'open-day': (_, v) => { ($('dialog[open]') as HTMLDialogElement | null)?.close(); goTo(v); go('daily'); },
   new: () => taskForm({ date: ui.date }), 'new-plan': () => taskForm({ plan: true, date: todayISO() }),
   'new-on': (_, v) => { const d = $('dialog[open]') as HTMLDialogElement | null; d?.close(); taskForm({ date: v, onDone: d ? () => openDetail(v) : undefined }); },
   'edit-plan': (_, v) => taskForm({ id: v, plan: true }),
-  edit: el => { const li = el.closest<HTMLElement>('[data-id]')!; taskForm({ id: li.dataset.id, plan: 'plan' in li.dataset }); },
+  edit: el => { const { id, plan, dlg } = target(el); dlg?.close(); taskForm({ id, plan }); },
   toggle: el => {
-    const li = el.closest<HTMLElement>('[data-id]')!, id = li.dataset.id!, plan = 'plan' in li.dataset, t = plan ? findPlanned(id) : findTask(id)?.t;
+    const { li, id, plan, dlg } = target(el), t = plan ? findPlanned(id) : findTask(id)?.t;
     if (!t) return;
     const flip = (done: boolean) => { plan ? updatePlanned(id, { done }) : updateTask(id, { done }); commit(); };
-    const done = !t.done;
-    flip(done);
-    if (done) toast(`Concluída: ${t.title}`, () => flip(false));
+    const done = !t.done, act = () => { flip(done); if (done) toast(`Concluída: ${t.title}`, () => flip(false)); };
+    if (dlg) shut(dlg);
+    done ? leave(dlg ? null : li, act) : act();
   },
   postpone: el => {
-    const f = findTask(el.closest<HTMLElement>('[data-id]')!.dataset.id!);
+    const { id, dlg } = target(el), f = findTask(id);
     if (!f) return;
+    if (dlg) shut(dlg);
     const from = f.iso, to = nextWork(from);
     updateTask(f.t.id, {}, to); commit();
     toast(`Adiada para ${fmtDM(to)}.`, () => { updateTask(f.t.id, {}, from); commit(); });
   },
   'to-today': el => {
-    const f = findTask(el.closest<HTMLElement>('[data-id]')!.dataset.id!);
+    const { id, dlg } = target(el), f = findTask(id);
     if (!f) return;
+    if (dlg) shut(dlg);
     const from = f.iso;
     updateTask(f.t.id, {}, todayISO()); commit();
     toast('Tarefa trazida para hoje.', () => { updateTask(f.t.id, {}, from); commit(); });
@@ -118,8 +154,9 @@ const A: Record<string, (el: HTMLElement, v: string) => void | Promise<void>> = 
   },
   // Excluir é imediato e reversível: troca a pergunta de confirmação por um "Desfazer".
   del: el => {
-    const li = el.closest<HTMLElement>('[data-id]')!, id = li.dataset.id!;
-    if ('plan' in li.dataset) { const t = removePlanned(id); commit(); if (t) toast(`Excluído: ${t.title}`, () => { addPlanned(t, false); commit(); }); }
+    const { id, plan, dlg } = target(el);
+    if (dlg) shut(dlg);
+    if (plan) { const t = removePlanned(id); commit(); if (t) toast(`Excluído: ${t.title}`, () => { addPlanned(t, false); commit(); }); }
     else { const f = removeTask(id); commit(); if (f) toast(`Excluída: ${f.t.title}`, () => { addTask(f.iso, f.t, false); commit(); }); }
   },
   profile: () => userForm(ui.userId!), password: passwordForm, carteiras: carteirasForm, import: importForm, export: exportForm,
@@ -137,13 +174,14 @@ const A: Record<string, (el: HTMLElement, v: string) => void | Promise<void>> = 
   },
   'login-back': () => { Object.assign(login, { step: 'name', error: '' }); render(); $('#l-name')?.focus(); },
   forgot: () => { login.error = 'Peça a um líder para definir uma nova senha em Equipe, Editar.'; render(); },
-  demo: (_, v) => { enter(data.users[v] || Object.values(data.users)[0]); saveUI(); render(); },
+  demo: (_, v) => arrive(data.users[v] || Object.values(data.users)[0]),
   reset: async () => { if (await confirmar('Recomeçar os dados de teste?', 'Tudo o que você criou neste teste será trocado pelos dados iniciais.', 'Recomeçar')) { resetTo(demoData()); if (!me()) ui.userId = null; render(); toast('Dados de teste recomeçados.'); } }
 };
 
 document.addEventListener('click', e => {
   const t = e.target as HTMLElement, el = t.closest<HTMLElement>('[data-a]');
   if (ui.bell && !t.closest('.pop,.bell')) { ui.bell = false; if (!el) render(); }
+  if (ui.filt && !t.closest('.fw')) { ui.filt = false; if (!el) render(); }
   hideTip();
   if (el) { if (ui.bell && el.closest('.pop') && el.dataset.a !== 'read-all') ui.bell = false; void A[el.dataset.a!]?.(el, el.dataset.v || ''); }
 });
@@ -173,6 +211,7 @@ document.addEventListener('submit', e => {
   if (f.id === 'login-form') { e.preventDefault(); doLogin(); }
 });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && ui.filt) { ui.filt = false; render(); $('#filt')?.focus(); }
   if (e.key === 'Escape' && ui.bell) { ui.bell = false; render(); $('#bell')?.focus(); }
   const t = e.target as HTMLElement;
   if (e.ctrlKey || e.metaKey || e.altKey || !me() || $('dialog[open]') || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
@@ -184,12 +223,22 @@ const tipEl = $('#tip')!;
 const hideTip = () => { tipEl.hidden = true; };
 const showTip = (e: Event) => {
   const b = (e.target as HTMLElement).closest?.<HTMLElement>('[data-tip]');
+  slice(e.target as HTMLElement);
   if (!b) return hideTip();
-  tipEl.innerHTML = tip(b.dataset.v!, b.dataset.d!); tipEl.hidden = false;
+  tipEl.innerHTML = b.dataset.h || tip(b.dataset.v!, b.dataset.d!); tipEl.hidden = false;
   const r = b.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
   tipEl.style.left = `${Math.max(8, r.right + 8 + w < innerWidth ? r.right + 8 : r.left - w - 8)}px`;
   tipEl.style.top = `${Math.max(8, Math.min(r.top, innerHeight - h - 8))}px`;
 };
+/** Rosca: apontar uma fatia ou um nome destaca o par e leva o valor para o centro. */
+function slice(t: HTMLElement) {
+  const box = $('.dn2'), i = t.closest?.<HTMLElement>('.dn2 [data-seg]')?.dataset.seg;
+  if (!box || box.dataset.on === (i || '')) return;
+  box.dataset.on = i || '';
+  $$('[data-seg]', box).forEach(e => e.classList.toggle('dim', !!i && e.dataset.seg !== i));
+  const l = i ? $(`li[data-seg="${i}"]`, box) : null;
+  $('.dw b', box)!.textContent = l ? l.dataset.t! : box.dataset.total!; $('.dw small', box)!.textContent = l ? l.dataset.l! : box.dataset.sub!;
+}
 document.addEventListener('mouseover', showTip);
 document.addEventListener('focusin', showTip);
 window.addEventListener('scroll', hideTip, { passive: true });
@@ -219,9 +268,7 @@ function doLogin() {
     done(true);
   }
   function done(changed = false) {
-    enter(data.users[u.id]);
-    Object.assign(login, { step: 'name', userId: '', name: '' });
-    if (changed) commit(); else { saveUI(); render(); }
+    arrive(data.users[u.id], changed);
   }
 }
 
@@ -237,5 +284,5 @@ try { t0 = localStorage.getItem(THEME_KEY); } catch { /* sem armazenamento */ }
 theme(t0 === 'dark' || t0 === 'light' ? t0 : 'light');
 if (!load() && TESTE) resetTo(demoData());
 if (!TESTE) seedPredefined();
-render();
-void connect();
+// Na versão de teste não há rede para esperar: o esqueleto fica o bastante para ser avaliado. Em produção dura só a carga real.
+setTimeout(() => { render(); void connect(); }, TESTE ? Math.max(0, 900 - performance.now()) : 0);

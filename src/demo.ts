@@ -30,13 +30,13 @@ export function demoData(): AppData {
     ['Preparar campanha de escuta ativa', 'campanha-acao', '16:00', '17:00']
   ];
   let n = 0;
-  for (let k = -28; k <= 11; k++) {
+  for (let k = -56; k <= 11; k++) {
     const iso = addDays(hoje, k), wd = dateOf(iso).getDay();
     // Hoje sempre tem agenda, para que o teste funcione também no fim de semana.
     if ((wd === 0 || wd === 6) && k !== 0) continue;
     P.forEach(([id, , role, , cs], i) => {
       M.forEach(([title, cat, start, end], j) => {
-        if (role === 'leader' ? ![2, 6].includes(j) : k === 0 ? (j + i) % 2 && j > 1 : rnd() > .5) return;
+        if (role === 'leader' ? ![2, 6].includes(j) : k === 0 ? (j + i) % 2 && j > 1 : rnd() > .42 + .12 * Math.sin(k / 9)) return;
         if (role === 'leader' && k !== 0 && rnd() > .5) return;
         if (k === 0 && j === 1 && i % 2) return;
         const done = k < -4 ? true : k < 0 ? rnd() > .1 : k === 0 && j < 1 + (i % 2);
