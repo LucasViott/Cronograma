@@ -21,9 +21,9 @@ const CATS: [RegExp, string][] = [
 const flat = (s: string) => [...s].map(c => { const n = c.normalize('NFD')[0].toLowerCase(); return n.length === c.length ? n : c; }).join('');
 
 /** Entende frases como "Reunião GM amanhã das 14h às 15h30 !alta". */
-export function parseQuick(text: string, ctx: { date: string; today: string; ownerId: string; carteiras: string[]; users: UserProfile[] }): Quick {
+export function parseQuick(text: string, ctx: { date: string; today: string; ownerId: string; carteiras: string[]; users: UserProfile[]; carteira?: string; cat?: string }): Quick {
   let s = text.normalize('NFC');
-  const q: Quick = { title: '', date: ctx.date, start: '', end: '', cat: 'tempo-administrativo', carteira: '', prio: 'media', ownerId: ctx.ownerId };
+  const q: Quick = { title: '', date: ctx.date, start: '', end: '', cat: ctx.cat || 'tempo-administrativo', carteira: '', prio: 'media', ownerId: ctx.ownerId };
   const take = (re: RegExp, use: (m: RegExpExecArray) => boolean | void) => {
     const m = re.exec(flat(s));
     if (m && use(m) !== false) s = s.slice(0, m.index) + ' ' + s.slice(m.index + m[0].length);
@@ -73,7 +73,7 @@ export function parseQuick(text: string, ctx: { date: string; today: string; own
   s = s.replace(/\s+/g, ' ').replace(/\s+([,.;])/g, '$1').trim().replace(/[\s,;-]+$/, '');
   const f = flat(s);
   q.carteira = ctx.carteiras.slice().sort((a, b) => b.length - a.length)
-    .find(c => new RegExp(`(^|[^\\p{L}\\d])${flat(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\d])`, 'u').test(f)) || '';
+    .find(c => new RegExp(`(^|[^\\p{L}\\d])${flat(c).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\d])`, 'u').test(f)) || ctx.carteira || '';
   q.cat = CATS.find(([re]) => re.test(f))?.[1] || q.cat;
   q.title = s.charAt(0).toUpperCase() + s.slice(1);
   return q;

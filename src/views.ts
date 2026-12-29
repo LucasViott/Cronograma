@@ -55,7 +55,7 @@ function bell(u: UserProfile): string {
     if (total < HORA_OPERACIONAL_MIN) rows.push(`<button type="button" class="al" data-a="today"><b>Meta operacional: faltam ${fmtDur(HORA_OPERACIONAL_MIN - total)}</b><small>${fmtDur(total)} de 2h planejadas para hoje.</small></button>`);
   }
   const mine = data.notifications.filter(n => n.userId === u.id).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 12);
-  mine.forEach(n => rows.push(`<button type="button" class="al ${n.seen ? '' : 'new'}" data-a="open-day" data-v="${esc(n.taskDate)}"><b>${esc(n.taskTitle)}</b><small>${esc(firstName(userName(n.byUserId)))} ${n.action === 'created' ? 'incluiu' : 'alterou'} em ${fmtStamp(n.at)}. Data: ${fmtDM(n.taskDate)}.</small></button>`));
+  mine.forEach(n => rows.push(`<button type="button" class="al ${n.seen ? '' : 'new'}" data-a="open-day" data-n="${esc(n.id)}" data-v="${esc(n.taskDate)}"><b>${esc(n.taskTitle)}</b><small>${esc(firstName(userName(n.byUserId)))} ${n.action === 'created' ? 'incluiu' : 'alterou'} em ${fmtStamp(n.at)}. Data: ${fmtDM(n.taskDate)}.</small></button>`));
   return `<div class="pop" role="dialog" aria-label="Avisos"><div class="pop-h"><h2>Avisos</h2>${mine.some(n => !n.seen) ? '<button type="button" class="lk" data-a="read-all">Marcar como lidos</button>' : ''}</div>${rows.join('') || '<p class="mut">Nenhum aviso agora.</p>'}</div>`;
 }
 
@@ -91,7 +91,7 @@ export function taskCard(id: string, plan: boolean): { title: string; body: stri
   const iso = f?.iso || p!.endDate || p!.date, st = taskStatus(t, iso);
   const li = (ic: string, l: string, v: string) => `<li>${icon(ic)}<span><small>${l}</small>${v}</span></li>`;
   const when = p ? `${fmtBR(p.date)}${p.endDate && p.endDate !== p.date ? ` a ${fmtBR(p.endDate)}` : ''}` : fmtLong(iso);
-  return { title: t.title, body: `<span class="st ${st}">${st === 'done' ? 'Concluída' : p ? due(p) : st === 'late' ? 'Atrasada' : iso === todayISO() ? 'Para hoje' : 'Pendente'}</span><ul class="det">${li('day', p ? 'Período' : 'Quando', when)}${t.start ? li('hora-operacional', 'Horário', `${t.start}${t.end ? ` às ${t.end} (${fmtDur(durationMin(t))})` : ''}`) : ''}${li(t.cat, 'Categoria', esc(catOf(t.cat).label))}${li('tag', 'Carteira', esc(t.carteira || 'Sem carteira'))}${li('high', 'Prioridade', { alta: 'Alta', media: 'Média', baixa: 'Baixa' }[t.prio])}${isLeader() ? li('user', 'Responsável', esc(userName(t.ownerId))) : ''}</ul>${t.notes ? `<p class="obs">${esc(t.notes)}</p>` : ''}`,
+  return { title: t.title, body: `<span class="st ${st}">${st === 'done' ? 'Concluída' : p ? due(p) : st === 'late' ? 'Atrasada' : iso === todayISO() ? 'Para hoje' : 'Pendente'}</span><ul class="det">${li('day', p ? 'Período' : 'Quando', when)}${t.start ? li('hora-operacional', 'Horário', `${esc(t.start)}${t.end ? ` às ${esc(t.end)} (${fmtDur(durationMin(t))})` : ''}`) : ''}${li(t.cat, 'Categoria', esc(catOf(t.cat).label))}${li('tag', 'Carteira', esc(t.carteira || 'Sem carteira'))}${li('high', 'Prioridade', { alta: 'Alta', media: 'Média', baixa: 'Baixa' }[t.prio])}${isLeader() ? li('user', 'Responsável', esc(userName(t.ownerId))) : ''}</ul>${t.notes ? `<p class="obs">${esc(t.notes)}</p>` : ''}`,
     foot: `${ibtn('del', 'trash', 'Excluir')}<span class="sp"></span>${!p && !t.done ? (iso < todayISO() ? '<button type="button" class="btn" data-a="to-today">Trazer para hoje</button>' : '<button type="button" class="btn" data-a="postpone">Adiar</button>') : ''}<button type="button" class="btn" data-a="edit">Editar</button><button type="button" class="btn red" data-a="toggle">${t.done ? 'Reabrir' : 'Concluir'}</button>` };
 }
 
@@ -103,7 +103,7 @@ export function quickChips(): string {
     ['tag', q.carteira || 'Sem carteira'], ...(q.prio !== 'media' ? [['high', 'Prioridade ' + q.prio.replace('media', 'média')]] : []), ...(isLeader() ? [['user', firstName(userName(q.ownerId))]] : [])
   ].map(([i, l]) => `<span class="chip">${icon(i, 15)}${esc(l)}</span>`).join('');
 }
-export const quickParse = () => parseQuick(ui.quick, { date: ui.date, today: todayISO(), ownerId: viewed()?.id || ui.userId!, carteiras: data.carteiras, users: isLeader() ? users() : [] });
+export const quickParse = () => parseQuick(ui.quick, { date: ui.date, today: todayISO(), ownerId: viewed()?.id || ui.userId!, carteiras: data.carteiras, users: isLeader() ? users() : [], carteira: ui.carteira, cat: ui.cat });
 
 const openPlans = (iso: string) => data.planned.filter(t => visible(t) && !t.done && t.date <= iso && ((t.endDate || t.date) >= iso || iso === todayISO())).sort((a, b) => (a.endDate || a.date).localeCompare(b.endDate || b.date));
 const stat = (a: string, cls: string, pic: string, big: string, label: string) => `<button type="button" id="st-${a}" class="stat ${cls}" data-a="${a}" aria-haspopup="dialog">${pic}<span><b>${big}</b><small>${label}</small></span></button>`;

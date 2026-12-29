@@ -18,7 +18,7 @@ export function modal(o: { title: string; body: string; ok?: string; danger?: bo
     if ((e.target as HTMLElement).closest('[data-close]') || (!o.onOk && e.target === d && down === d)) shut(d);
   });
   d.addEventListener('cancel', e => { e.preventDefault(); shut(d); });
-  d.addEventListener('close', () => { const t = $('#toast', d); if (t) document.body.append(t); d.remove(); o.onClose?.(); if (back) document.getElementById(back)?.focus(); });
+  d.addEventListener('close', () => { const t = $('#toast', d); if (t) ($$('dialog[open]').pop() || document.body).append(t); d.remove(); o.onClose?.(); if (back) document.getElementById(back)?.focus(); });
   let busy = false;
   d.querySelector('form')!.addEventListener('submit', async e => {
     e.preventDefault();

@@ -3,7 +3,7 @@ import './index.css';
 import { TESTE } from './config';
 import { THEME_KEY } from './constants';
 import { $, $$, addDays, dateOf, esc, firstName, fmtDM, fmtLong, hashPassword, isoOf, normalizeName, plural, todayISO } from './utils';
-import { addPlanned, addTask, commit, connect, data, enter, findPlanned, findTask, flush, goTo, isLeader, lateTasks, load, me, removePlanned, removeTask, removeUser, resetTo, saveUI, seedPredefined, setOnChange, sync, ui, updatePlanned, updateTask } from './store';
+import { addPlanned, addTask, commit, connect, data, enter, findPlanned, findTask, flush, goTo, isLeader, lateTasks, load, me, removePlanned, removeTask, removeUser, resetTo, saveUI, seedPredefined, setOnChange, sync, ui, updatePlanned, updateTask, visible } from './store';
 import { dayDetail, greet, isWorkday, login, loginView, miniCal, popLate, popMeta, popPerson, popPlans, popTable, quickChips, quickParse, shell, taskCard, tip } from './views';
 import { crono } from './icons';
 import { leave, play, shut, snap, welcome, type Mode } from './motion';
@@ -51,8 +51,9 @@ function render() {
 let pressed = false, waiting = false;
 const redraw = () => { if (pressed) waiting = true; else render(); };
 const release = () => { pressed = false; setTimeout(() => { if (waiting && !pressed) { waiting = false; render(); } }); };
-addEventListener('pointerdown', () => { pressed = true; }, true);
-for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, release, true);
+addEventListener('pointerdown', e => { pressed = !e.button; }, true);
+// Lista de opções e calendário do navegador engolem o soltar do mouse: a escolha ou a próxima tecla liberam.
+for (const ev of ['pointerup', 'pointercancel', 'change', 'keydown']) addEventListener(ev, release, true);
 addEventListener('blur', release); // só a janela: o clique também tira o foco dos campos
 setOnChange(redraw);
 
@@ -68,7 +69,8 @@ function theme(t: string) {
 const openDlg = () => $$<HTMLDialogElement>('dialog[open]').pop() || null;
 function popup(title: string, html: () => string, extra = '', wide = true) {
   openDlg()?.close();
-  modal({ title, wide, body: `<div class="live">${html()}</div>`, extra, onOpen: d => { live = { el: $('.live', d)!, html }; }, onClose: () => { live = null; } });
+  let mine: typeof live = null;
+  modal({ title, wide, body: `<div class="live">${html()}</div>`, extra, onOpen: d => { live = mine = { el: $('.live', d)!, html }; }, onClose: () => { if (live === mine) live = null; } });
 }
 const openDetail = (iso: string) => popup(fmtLong(iso), () => dayDetail(iso), `<button type="button" class="btn red" data-a="new-on" data-v="${iso}">Nova tarefa</button><button type="button" class="btn" data-a="open-day" data-v="${iso}">Abrir o dia</button>`);
 /** Alvo de uma ação: a linha da lista ou o popup da tarefa. */
@@ -125,7 +127,11 @@ const A: Record<string, (el: HTMLElement, v: string) => void | Promise<void>> = 
   person: (_, v) => { openDlg()?.close(); ui.viewId = v; go('daily'); },
   'person-day': (el, v) => { ui.viewId = v; goTo(el.dataset.d!); go('daily'); },
   'open-detail': (_, v) => openDetail(v),
-  'open-day': (_, v) => { ($('dialog[open]') as HTMLDialogElement | null)?.close(); goTo(v); go('daily'); },
+  'open-day': (el, v) => {
+    ($('dialog[open]') as HTMLDialogElement | null)?.close(); goTo(v); go('daily');
+    const n = data.notifications.find(x => x.id === el.dataset.n && !x.seen);
+    if (n) { n.seen = true; commit(); }
+  },
   // O que já foi escrito no campo rápido segue preenchido para o formulário.
   new: () => { const q = ui.tab === 'daily' && ui.quick.trim() ? quickParse() : null; taskForm({ date: q?.date || ui.date, draft: q || undefined }); }, 'new-plan': () => taskForm({ plan: true, date: todayISO() }),
   'new-on': (_, v) => { const d = $('dialog[open]') as HTMLDialogElement | null; d?.close(); taskForm({ date: v, onDone: d ? () => openDetail(v) : undefined }); },
@@ -156,7 +162,9 @@ const A: Record<string, (el: HTMLElement, v: string) => void | Promise<void>> = 
     toast('Tarefa trazida para hoje.', () => { updateTask(f.t.id, {}, from); commit(); });
   },
   'all-today': () => {
-    const l = lateTasks();
+    const l = lateTasks(), d = openDlg();
+    if (d) shut(d as HTMLDialogElement);
+    if (!l.length) return;
     l.forEach(({ t }) => updateTask(t.id, {}, todayISO())); commit();
     toast(`${plural(l.length, 'tarefa trazida', 'tarefas trazidas')} para hoje.`, () => { l.forEach(({ iso, t }) => updateTask(t.id, {}, iso)); commit(); });
   },
@@ -186,12 +194,15 @@ const A: Record<string, (el: HTMLElement, v: string) => void | Promise<void>> = 
   reset: async () => { if (await confirmar('Recomeçar os dados de teste?', 'Tudo o que você criou neste teste será trocado pelos dados iniciais.', 'Recomeçar')) { resetTo(demoData()); if (!me()) ui.userId = null; render(); toast('Dados de teste recomeçados.'); } }
 };
 
+/** Fecha avisos ou filtros na hora, sem depender de a ação clicada redesenhar a tela. */
+const fold = (k: 'bell' | 'filt') => { ui[k] = false; $('.pop', app)?.remove(); $('#' + k)?.setAttribute('aria-expanded', 'false'); };
+
 document.addEventListener('click', e => {
   const t = e.target as HTMLElement, el = t.closest<HTMLElement>('[data-a]');
-  if (ui.bell && !t.closest('.pop,.bell')) { ui.bell = false; if (!el) render(); }
-  if (ui.filt && !t.closest('.fw')) { ui.filt = false; if (!el) render(); }
+  if (ui.bell && !t.closest('.pop,.bell')) fold('bell');
+  if (ui.filt && !t.closest('.fw')) fold('filt');
   hideTip();
-  if (el) { if (ui.bell && el.closest('.pop') && el.dataset.a !== 'read-all') ui.bell = false; void A[el.dataset.a!]?.(el, el.dataset.v || ''); }
+  if (el) { if (ui.bell && el.closest('.pop') && el.dataset.a !== 'read-all') fold('bell'); void A[el.dataset.a!]?.(el, el.dataset.v || ''); }
 });
 document.addEventListener('change', e => {
   const s = e.target as HTMLSelectElement;
@@ -214,7 +225,7 @@ document.addEventListener('submit', e => {
     const t = addTask(date, { ...rest, notes: '' });
     commit();
     $('#quick')?.focus();
-    toast(date === ui.date ? 'Tarefa adicionada.' : `Tarefa adicionada em ${fmtDM(date)}.`, () => { removeTask(t.id); commit(); });
+    toast(`Tarefa adicionada${date === ui.date ? '' : ` em ${fmtDM(date)}`}.${visible(t) ? '' : ' Ela não aparece com o filtro atual.'}`, () => { removeTask(t.id); commit(); });
   }
   if (f.id === 'login-form') { e.preventDefault(); doLogin(); }
 });
@@ -254,16 +265,19 @@ window.addEventListener('scroll', hideTip, { passive: true });
 function doLogin() {
   const v = (s: string) => $<HTMLInputElement>(s)?.value || '';
   const err = (m: string, f: string) => { login.error = m; render(); $(f)?.focus(); };
+  const wait = () => sync.status === 'offline' ? 'Sem conexão com o banco de dados. Verifique a rede e tente de novo.' : 'Ainda conectando ao banco de dados. Tente de novo em alguns segundos.';
   const u = data.users[login.userId];
   login.error = '';
+  if (login.step !== 'name' && !u) { login.step = 'name'; return err('Este acesso foi encerrado. Fale com um líder.', '#l-name'); }
   if (login.step === 'name') {
     login.name = v('#l-name').trim();
     const n = normalizeName(login.name), all = Object.values(data.users);
     const near = all.filter(x => normalizeName(x.name).startsWith(n));
     const hit = all.find(x => normalizeName(x.name) === n) || (near.length === 1 && n.length > 2 ? near[0] : null);
+    if (!hit && !sync.ready) return err(wait(), '#l-name');
     if (!hit) return err(near.length > 1 && n ? 'Há mais de uma pessoa com este nome. Inclua o sobrenome.' : 'Nome não encontrado. Confira a grafia ou peça o cadastro a um líder.', '#l-name');
     // Sem ter lido a nuvem não dá para saber se a pessoa já tem senha; criar uma agora apagaria a verdadeira.
-    if (!hit.passwordHash && !sync.ready) return err(sync.status === 'offline' ? 'Sem conexão com o banco de dados. Verifique a rede e tente de novo.' : 'Ainda conectando ao banco de dados. Tente de novo em alguns segundos.', '#l-name');
+    if (!hit.passwordHash && !sync.ready) return err(wait(), '#l-name');
     login.userId = hit.id; login.step = hit.passwordHash ? 'pwd' : 'setup';
     render(); $('.login input')?.focus();
   } else if (login.step === 'pwd') {
